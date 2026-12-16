@@ -185,7 +185,7 @@ npm run build                       # 빌드
     status: PaintedStatus;
   }
 
-  export type CellInput = Omit<AvailabilityCell, "participantId"> & {
+  export type CellInput = Omit<AvailabilityCell, "participantId" | "status"> & {
     status: VoteStatus;
   };
 
