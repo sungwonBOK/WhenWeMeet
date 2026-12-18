@@ -3,16 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toSafePath } from "@/lib/safePath";
 import { createSupabaseBrowserClient } from "@/lib/supabaseBrowser";
 
 interface AuthCallbackProps {
   code?: string;
   nextPath: string;
-}
-
-/** 다른 사이트로 튕기지 않도록 우리 앱 안의 경로만 허용한다. */
-function toSafePath(path: string): string {
-  return /^\/(?![/\\])/.test(path) ? path : "/";
 }
 
 export function AuthCallback({ code, nextPath }: AuthCallbackProps) {

@@ -1,12 +1,10 @@
-import {
-  MAX_MONTHS_AHEAD,
-  MAX_NAME_LENGTH,
-  MAX_POLL_DATES,
-} from "@/lib/constants";
+import { MAX_MONTHS_AHEAD, MAX_POLL_DATES } from "@/lib/constants";
 import { addMonths, isValidDate } from "@/lib/dates";
+import { cleanName, cleanText } from "@/lib/names";
 import type { CreatePollInput, TimeRange } from "@/types/poll";
 
 const MAX_EXPECTED_COUNT = 100;
+export const MAX_TITLE_LENGTH = 40;
 
 export type PollInputError =
   | "title_required"
@@ -36,7 +34,7 @@ export function parseParticipantNames(text: string): string[] {
   const names: string[] = [];
 
   for (const piece of text.split(/[\n,]/)) {
-    const name = piece.trim().slice(0, MAX_NAME_LENGTH);
+    const name = cleanName(piece);
     if (!name || seen.has(name)) continue;
     seen.add(name);
     names.push(name);
@@ -54,7 +52,10 @@ export function validateCreatePollInput(
   >;
   const errors: PollInputError[] = [];
 
-  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const title =
+    typeof input.title === "string"
+      ? cleanText(input.title, MAX_TITLE_LENGTH)
+      : "";
   if (!title) errors.push("title_required");
 
   const names = parseParticipantNames(

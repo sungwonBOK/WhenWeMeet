@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
 import {
-  generateParticipantToken,
-  hashParticipantToken,
-} from "@/lib/participantToken";
-import {
   PollConflictError,
   getStoredPoll,
   updatePoll,
@@ -55,7 +51,6 @@ function respond(
   poll: StoredPoll,
   userId: string | undefined,
   tokenHash: string | undefined,
-  extra: Record<string, unknown> = {},
 ) {
   return NextResponse.json({
     poll: toPublicPoll(poll),
@@ -63,7 +58,6 @@ function respond(
       isHost: Boolean(userId) && poll.hostUserId === userId,
       participantId: findParticipantIdByTokenHash(poll, tokenHash),
     },
-    ...extra,
   });
 }
 
@@ -94,9 +88,8 @@ async function handlePatch(request: Request, context: RouteContext) {
   if (!body) return fail("invalid_body", 400);
 
   const userId = await getRequestUserId(request);
-  let tokenHash = getRequestTokenHash(request);
+  const tokenHash = getRequestTokenHash(request);
   const outcome: { error?: SlotError } = {};
-  const extra: Record<string, unknown> = {};
   let poll: StoredPoll | undefined;
 
   if (body.action === "claim") {
@@ -109,11 +102,11 @@ async function handlePatch(request: Request, context: RouteContext) {
       return fail("invalid_body", 400);
     }
 
-    const token = generateParticipantToken();
-    const newHash = hashParticipantToken(token);
+    const claimHash = tokenHash;
+    if (!claimHash) return fail("invalid_body", 400);
 
     poll = await updatePoll(pollId, (current) => {
-      const result = claimSlotInPoll(current, choice, newHash);
+      const result = claimSlotInPoll(current, choice, claimHash);
       if (!result.ok) {
         outcome.error = result.error;
         return undefined;
@@ -121,8 +114,6 @@ async function handlePatch(request: Request, context: RouteContext) {
       outcome.error = undefined;
       return result.poll;
     });
-    tokenHash = newHash;
-    extra.participantToken = token;
   } else if (body.action === "submit") {
     const submitHash = tokenHash;
     if (!submitHash) return fail("forbidden", 403);
@@ -167,5 +158,5 @@ async function handlePatch(request: Request, context: RouteContext) {
   if (!poll) return fail("poll_not_found", 404);
   if (outcome.error) return fail(outcome.error, ERROR_STATUS[outcome.error]);
 
-  return respond(poll, userId, tokenHash, extra);
+  return respond(poll, userId, tokenHash);
 }

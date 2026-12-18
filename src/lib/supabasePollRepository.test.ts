@@ -142,6 +142,18 @@ describe("DB 함수 접근", () => {
     expect(error?.message).toContain("Invalid app secret");
   });
 
+  it("버전이 다르면 저장하지 않고, 자동 재시도를 부르지 않는 코드를 쓴다", async () => {
+    const poll = await createPoll(input, "host-a");
+    const { error } = await callLocalRpc(db, "app_save_poll", {
+      p_app_secret: TEST_APP_SECRET,
+      p_poll: poll,
+      p_expected_version: 99,
+    });
+    expect(error?.message).toContain("version_conflict");
+    // 40001은 일부 PostgREST 버전이 끝없이 재시도한다.
+    expect(error?.code).toBe("P0001");
+  });
+
   it("익명 역할은 비밀 값 없이 약속을 꺼낼 수 없다", async () => {
     const { rows } = await db.query<{ allowed: boolean }>(
       "select has_function_privilege('anon', 'app_poll_to_json(text)', 'execute') as allowed",

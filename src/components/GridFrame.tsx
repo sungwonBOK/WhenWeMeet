@@ -2,7 +2,7 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import { cellKey } from "@/lib/availability";
-import { formatShortDate, isNextDay } from "@/lib/dates";
+import { formatShortDate, isNextDay, weekdayOf } from "@/lib/dates";
 
 export interface GridShape {
   dates: string[];
@@ -27,22 +27,27 @@ export function GridFrame({
 }: GridFrameProps) {
   const gapClass = (index: number) =>
     index > 0 && !isNextDay(dates[index - 1], dates[index]) ? "gap-before" : "";
+  const isNewMonth = (index: number) =>
+    index === 0 || dates[index - 1].slice(0, 7) !== dates[index].slice(0, 7);
 
   return (
     <div
       className="grid-table"
       style={{
-        gridTemplateColumns: `${showHours ? "40px " : ""}repeat(${dates.length}, minmax(0, 1fr))`,
+        gridTemplateColumns: `${showHours ? "34px " : ""}repeat(${dates.length}, minmax(0, 1fr))`,
       }}
       {...rest}
     >
-      {showHours ? <div /> : null}
+      {showHours ? <div className="grid-corner" /> : null}
       {dates.map((date, index) => {
-        const [day, weekday] = formatShortDate(date).split(" ");
+        // 칸이 좁아도 쪼개지지 않게 달은 바뀔 때만 작게 적는다.
         const label = (
           <>
-            <strong>{weekday.replace(/[()]/g, "")}</strong>
-            <span>{day}</span>
+            <small>
+              {isNewMonth(index) ? `${Number(date.slice(5, 7))}월` : ""}
+            </small>
+            <strong>{Number(date.slice(8))}</strong>
+            <span>{weekdayOf(date)}</span>
           </>
         );
         const className = `grid-day ${gapClass(index)}`;
@@ -62,12 +67,15 @@ export function GridFrame({
           {dates.map((date, index) =>
             renderCell(
               cellKey(date, hour),
-              `${formatShortDate(date)}${showHours ? ` ${hour}시` : ""}`,
+              `${formatShortDate(date)}${showHours ? ` ${hour}시부터 ${hour + 1}시` : ""}`,
               gapClass(index),
             ),
           )}
         </div>
       ))}
+      {showHours ? (
+        <div className="grid-hour last">{hours[hours.length - 1] + 1}시</div>
+      ) : null}
     </div>
   );
 }

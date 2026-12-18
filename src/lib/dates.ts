@@ -77,3 +77,14 @@ export function formatKstDateTime(iso: string): string {
   const { date, time } = toKstParts(iso);
   return `${formatKoreanDate(date)} ${time}`;
 }
+
+export function formatKstRange(startsAt: string, endsAt: string): string {
+  const start = toKstParts(startsAt);
+  const end = toKstParts(endsAt);
+  let endText = end.time;
+
+  if (end.date > start.date) {
+    endText = end.time === "00:00" ? "24:00" : `다음 날 ${end.time}`;
+  }
+  return `${formatKstDateTime(startsAt)}~${endText}`;
+}

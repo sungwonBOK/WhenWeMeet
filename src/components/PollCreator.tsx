@@ -7,6 +7,7 @@ import { getCurrentUser, signInWithKakao } from "@/lib/authStore";
 import { MAX_MONTHS_AHEAD, MAX_POLL_DATES } from "@/lib/constants";
 import { addMonths, todayInKst } from "@/lib/dates";
 import {
+  MAX_TITLE_LENGTH,
   parseParticipantNames,
   POLL_INPUT_ERROR_TEXT,
   validateCreatePollInput,
@@ -93,6 +94,25 @@ export function PollCreator() {
       .catch(() => setIsLoggedIn(false));
   }, [today]);
 
+  // 로그인 화면에서 뒤로 가기로 돌아오면 버튼을 다시 쓸 수 있게 한다.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      takeResumeFlag();
+      setIsCreating(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  // 첫 번째 오류가 있는 곳으로 데려간다.
+  useEffect(() => {
+    if (errors.length === 0) return;
+    document
+      .querySelector("[data-error]")
+      ?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [errors]);
+
   useEffect(() => {
     if (!shouldResume) return;
     setShouldResume(false);
@@ -116,7 +136,7 @@ export function PollCreator() {
         expectedCount:
           expectedCount.trim() === ""
             ? Math.max(names.length, 1)
-            : Number(expectedCount),
+            : Number(expectedCount.replace(/[명\s]/g, "")),
         participantNames: names,
         dates,
         timeRange: useTime ? { startHour, endHour } : undefined,
@@ -150,6 +170,16 @@ export function PollCreator() {
     }
   }
 
+  const errorFor = (...codes: PollInputError[]) =>
+    errors
+      .filter((error) => codes.includes(error))
+      .map((error) => (
+        <p className="hint error" data-error key={error} role="alert">
+          {POLL_INPUT_ERROR_TEXT[error]}
+        </p>
+      ));
+  const typedCount = parseInt(draft.expectedCount, 10);
+
   const hourOptions = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => (
       <option key={from + i} value={from + i}>
@@ -172,11 +202,12 @@ export function PollCreator() {
           <label htmlFor="title">약속 이름</label>
           <input
             id="title"
-            maxLength={40}
+            maxLength={MAX_TITLE_LENGTH}
             placeholder="예: 동아리 송년회"
             value={draft.title}
             onChange={(event) => update({ title: event.target.value })}
           />
+          {errorFor("title_required")}
         </div>
 
         <div className="field">
@@ -188,6 +219,12 @@ export function PollCreator() {
             value={draft.dates}
             onChange={(dates) => update({ dates })}
           />
+          {errorFor(
+            "dates_required",
+            "too_many_dates",
+            "date_invalid",
+            "date_out_of_range",
+          )}
         </div>
 
         <div className="field">
@@ -225,6 +262,7 @@ export function PollCreator() {
           ) : (
             <p className="hint">되는 날짜만 물어봅니다.</p>
           )}
+          {errorFor("time_range_invalid")}
         </div>
 
         <div className="field">
@@ -241,6 +279,11 @@ export function PollCreator() {
               ? `${names.length}명: ${names.join(", ")}`
               : "쉼표나 줄바꿈으로 구분합니다. 이름을 넣어 두면 누가 아직 답하지 않았는지 알 수 있습니다."}
           </p>
+          {names.some((name) => name.includes(" ")) ? (
+            <p className="hint">
+              띄어쓰기로는 나뉘지 않습니다. 여러 명이면 쉼표를 넣어 주세요.
+            </p>
+          ) : null}
         </div>
 
         <div className="field">
@@ -252,16 +295,18 @@ export function PollCreator() {
             value={draft.expectedCount}
             onChange={(event) => update({ expectedCount: event.target.value })}
           />
-          <p className="hint">이름을 다 모르면 전체 인원만 적어도 됩니다.</p>
+          <p className="hint">
+            {typedCount < names.length
+              ? `이름이 ${names.length}명이라 ${names.length}명으로 만듭니다.`
+              : "이름을 다 모르면 전체 인원만 적어도 됩니다."}
+          </p>
+          {errorFor("expected_count_invalid")}
         </div>
 
-        {errors.length > 0 || failure ? (
-          <div className="error-box" role="alert">
-            {errors.map((error) => (
-              <p key={error}>{POLL_INPUT_ERROR_TEXT[error]}</p>
-            ))}
-            {failure ? <p>{failure}</p> : null}
-          </div>
+        {failure ? (
+          <p className="error-box" role="alert">
+            {failure}
+          </p>
         ) : null}
 
         <button className="button full" disabled={isCreating} type="submit">

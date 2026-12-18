@@ -85,7 +85,7 @@ async function callRpc<T>(
   });
 
   if (error) {
-    if (error.code === "40001" || error.message.includes("version_conflict")) {
+    if (error.message.includes("version_conflict")) {
       throw new PollConflictError(error.message);
     }
     throw new Error(`${name} failed: ${error.message}`);

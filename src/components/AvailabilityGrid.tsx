@@ -32,6 +32,7 @@ export function AvailabilityGrid({
   const [brush, setBrush] = useState<VoteStatus>("available");
   /** 끌기 중에 칠할 상태. 끌기가 아니면 undefined. */
   const stroke = useRef<VoteStatus | undefined>(undefined);
+  const lastPoint = useRef({ x: 0, y: 0 });
   /** 한 번 끄는 동안 부모의 갱신을 기다리지 않고 누적한다. */
   const latest = useRef(value);
 
@@ -57,27 +58,30 @@ export function AvailabilityGrid({
     if (!key || event.button !== 0) return;
 
     stroke.current = strokeFor([key]);
+    lastPoint.current = { x: event.clientX, y: event.clientY };
     paint([key], stroke.current);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!stroke.current) return;
 
-    // 터치에서는 처음 누른 칸에 포인터가 묶이므로 좌표로 칸을 찾는다.
-    const points = event.nativeEvent.getCoalescedEvents?.() ?? [];
-    const keys = [...points, event.nativeEvent]
-      .map(
-        (point) =>
-          (
-            document.elementFromPoint(
-              point.clientX,
-              point.clientY,
-            ) as HTMLElement | null
-          )?.dataset.cell,
-      )
-      .filter((key): key is string => Boolean(key));
+    // 빠르게 끌면 좌표가 띄엄띄엄 오므로 사이를 촘촘히 훑는다. 터치에서는
+    // 처음 누른 칸에 포인터가 묶이므로 좌표로 칸을 찾는다.
+    const from = lastPoint.current;
+    const to = { x: event.clientX, y: event.clientY };
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8) || 1;
+    const keys = new Set<string>();
 
-    if (keys.length > 0) paint(keys, stroke.current);
+    for (let step = 1; step <= steps; step += 1) {
+      const element = document.elementFromPoint(
+        from.x + ((to.x - from.x) * step) / steps,
+        from.y + ((to.y - from.y) * step) / steps,
+      );
+      const key = element instanceof HTMLElement && element.dataset.cell;
+      if (key) keys.add(key);
+    }
+    lastPoint.current = to;
+    if (keys.size > 0) paint([...keys], stroke.current);
   }
 
   function stop() {
@@ -116,23 +120,22 @@ export function AvailabilityGrid({
         onPointerCancel={stop}
         onPointerLeave={stop}
         renderDay={
-          showHours
-            ? (date, label, className) => (
-                <button
-                  aria-label={`${formatShortDate(date)} 하루 전체 칠하기`}
-                  className={className}
-                  disabled={disabled}
-                  key={date}
-                  type="button"
-                  onClick={() => {
-                    const keys = hours.map((hour) => cellKey(date, hour));
-                    paint(keys, strokeFor(keys));
-                  }}
-                >
-                  {label}
-                </button>
-              )
-            : undefined
+          (date, label, className) => {
+            const keys = hours.map((hour) => cellKey(date, hour));
+            return (
+              <button
+                aria-label={`${formatShortDate(date)}${showHours ? " 하루 전체" : ""} 칠하기`}
+                aria-pressed={keys.every((key) => value[key])}
+                className={className}
+                disabled={disabled}
+                key={date}
+                type="button"
+                onClick={() => paint(keys, strokeFor(keys))}
+              >
+                {label}
+              </button>
+            );
+          }
         }
         renderCell={(key, label, className) => {
           const { mark, label: text } = STATUS[value[key] ?? "unavailable"];

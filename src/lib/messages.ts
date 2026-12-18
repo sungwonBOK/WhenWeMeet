@@ -1,4 +1,4 @@
-import { formatKoreanDate, formatKstDateTime, formatKstTime } from "@/lib/dates";
+import { formatKoreanDate, formatKstRange } from "@/lib/dates";
 import type { Participant } from "@/types/poll";
 
 export function splitMissing(missing: Participant[]): {
@@ -43,10 +43,12 @@ export function buildConfirmNotice(input: {
   hasTime: boolean;
   location?: string;
   attendeeNames: string[];
+  /** 애매로 답한 사람. */
+  maybeNames: string[];
   url: string;
 }): string {
   const when = input.hasTime
-    ? `${formatKstDateTime(input.startsAt)}~${formatKstTime(input.endsAt)}`
+    ? formatKstRange(input.startsAt, input.endsAt)
     : formatKoreanDate(input.startsAt.slice(0, 10));
 
   return [
@@ -54,6 +56,9 @@ export function buildConfirmNotice(input: {
     `날짜: ${when}`,
     `장소: ${input.location?.trim() || "장소 미정"}`,
     `참석: ${input.attendeeNames.join(", ") || "참석자 확인 중"}`,
+    ...(input.maybeNames.length > 0
+      ? [`미정: ${input.maybeNames.join(", ")}`]
+      : []),
     `일정 확인: ${input.url}`,
   ].join("\n");
 }

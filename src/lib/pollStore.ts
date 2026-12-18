@@ -2,8 +2,8 @@
 
 import { getAccessToken } from "@/lib/authStore";
 import {
+  ensureParticipantToken,
   loadParticipantToken,
-  saveParticipantToken,
 } from "@/lib/participantTokenStore";
 import type {
   CellInput,
@@ -65,10 +65,11 @@ async function request<T>(
 }
 
 function patch(pollId: string, body: unknown) {
-  return request<PollView & { participantToken?: string }>(
-    `/api/polls/${pollId}`,
-    { method: "PATCH", body, pollId },
-  );
+  return request<PollView>(`/api/polls/${pollId}`, {
+    method: "PATCH",
+    body,
+    pollId,
+  });
 }
 
 export async function listMyPolls(): Promise<EventPoll[]> {
@@ -94,16 +95,12 @@ export async function createPoll(input: CreatePollInput): Promise<EventPoll> {
   return payload.poll;
 }
 
-export async function claimSlot(
+export function claimSlot(
   pollId: string,
   choice: SlotChoice,
 ): Promise<PollView> {
-  const { participantToken, ...view } = await patch(pollId, {
-    action: "claim",
-    choice,
-  });
-  if (participantToken) saveParticipantToken(pollId, participantToken);
-  return view;
+  ensureParticipantToken(pollId);
+  return patch(pollId, { action: "claim", choice });
 }
 
 export function submitAvailability(

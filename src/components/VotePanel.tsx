@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import { AvailabilityGrid } from "@/components/AvailabilityGrid";
 import { ShareLink } from "@/components/ShareLink";
 import { StatusScreen } from "@/components/StatusScreen";
@@ -12,8 +13,7 @@ import {
   type PaintMap,
 } from "@/lib/availability";
 import { MAX_NAME_LENGTH } from "@/lib/constants";
-import { formatKoreanDate, formatKstDateTime } from "@/lib/dates";
-import { clearParticipantToken } from "@/lib/participantTokenStore";
+import { formatKoreanDate, formatKstRange } from "@/lib/dates";
 import {
   claimSlot,
   PollRequestError,
@@ -40,6 +40,8 @@ export function VotePanel({ pollId }: { pollId: string }) {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [error, setError] = useState<string>();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const shouldFocusHeading = useRef(false);
   const poll = view?.poll;
   const myId = view?.viewer.participantId;
   const me = poll?.participants.find((item) => item.id === myId);
@@ -48,6 +50,13 @@ export function VotePanel({ pollId }: { pollId: string }) {
   useEffect(() => {
     if (poll && myId && !isDirty) setPaint(toPaintMap(poll, myId));
   }, [poll, myId, isDirty]);
+
+  // 이름을 고르고 나면 새로 나온 표의 제목으로 초점을 옮긴다.
+  useEffect(() => {
+    if (!myId || !shouldFocusHeading.current) return;
+    shouldFocusHeading.current = false;
+    headingRef.current?.focus();
+  });
 
   useEffect(() => {
     if (!isDirty) return;
@@ -65,6 +74,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
     );
   }
 
+  const hasTime = Boolean(poll.timeRange);
   const emptySlot = poll.participants.find(
     (item) => item.source === "empty_slot",
   );
@@ -86,16 +96,17 @@ export function VotePanel({ pollId }: { pollId: string }) {
     setIsSaving(true);
     try {
       setView(await claimSlot(pollId, choice));
-      window.scrollTo({ top: 0 });
+      setPaint({});
+      setIsSaved(false);
+      shouldFocusHeading.current = true;
     } catch (caught) {
       const code = caught instanceof PollRequestError ? caught.code : "";
       setError(
         CLAIM_ERROR_TEXT[code] ?? "들어가지 못했습니다. 다시 시도해 주세요.",
       );
-      if (code === "slot_taken") {
-        setPicked(undefined);
-        await reload();
-      }
+      if (code === "slot_taken") setPicked(undefined);
+      // 응답만 끊기고 자리는 잡혔을 수 있으므로 다시 확인한다.
+      if (code !== "name_taken" && code !== "name_required") await reload();
     } finally {
       setIsSaving(false);
     }
@@ -104,7 +115,9 @@ export function VotePanel({ pollId }: { pollId: string }) {
   async function handleSubmit() {
     if (
       Object.keys(paint).length === 0 &&
-      !window.confirm("칠한 시간이 없습니다. 모두 불가로 제출할까요?")
+      !window.confirm(
+        `칠한 ${hasTime ? "시간이" : "날짜가"} 없습니다. 모두 불가로 제출할까요?`,
+      )
     ) {
       return;
     }
@@ -118,7 +131,6 @@ export function VotePanel({ pollId }: { pollId: string }) {
       setView(next);
     } catch (caught) {
       if (caught instanceof PollRequestError && caught.status === 403) {
-        clearParticipantToken(pollId);
         setIsDirty(false);
         setError(
           "모임장이 이 자리를 비웠습니다. 이름을 다시 고른 뒤 칠해 주세요.",
@@ -132,24 +144,37 @@ export function VotePanel({ pollId }: { pollId: string }) {
     }
   }
 
-  const hasTime = Boolean(poll.timeRange);
+  function confirmLeave(event: MouseEvent) {
+    if (
+      isDirty &&
+      !window.confirm("아직 제출하지 않은 내용이 있습니다. 나가면 사라집니다. 나갈까요?")
+    ) {
+      event.preventDefault();
+    }
+  }
 
   return (
     <main className="shell">
       <header className="topbar">
         <h1>{poll.title}</h1>
-        <Link className="button secondary" href={`/polls/${poll.id}/results`}>
+        <Link
+          className="button secondary"
+          href={`/polls/${poll.id}/results`}
+          onClick={confirmLeave}
+        >
           결과 보기
         </Link>
       </header>
 
       <div className="stack">
-        {poll.status === "confirmed" && poll.confirmedStartsAt ? (
+        {poll.status === "confirmed" &&
+        poll.confirmedStartsAt &&
+        poll.confirmedEndsAt ? (
           <section className="panel highlight">
             <h2>일정이 확정되었습니다</h2>
             <p className="big">
               {hasTime
-                ? formatKstDateTime(poll.confirmedStartsAt)
+                ? formatKstRange(poll.confirmedStartsAt, poll.confirmedEndsAt)
                 : formatKoreanDate(poll.confirmedStartsAt.slice(0, 10))}
             </p>
           </section>
@@ -167,8 +192,8 @@ export function VotePanel({ pollId }: { pollId: string }) {
             <h2>누구신가요?</h2>
             <p className="muted">
               {openSlots.length > 0
-                ? "이름을 고르면 바로 답할 수 있습니다."
-                : "이름을 적으면 바로 답할 수 있습니다."}
+                ? "내 이름을 고르고 시작하기를 눌러 주세요."
+                : "이름을 적고 시작하기를 눌러 주세요."}
             </p>
 
             <div className="slot-grid">
@@ -215,6 +240,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
                   <label htmlFor="name">내 이름</label>
                   <input
                     autoComplete="off"
+                    autoFocus={picked === OTHER}
                     id="name"
                     maxLength={MAX_NAME_LENGTH}
                     value={name}
@@ -237,7 +263,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
                   : isOther
                     ? "이 이름으로 시작하기"
                     : pickedSlot
-                      ? `${pickedSlot.name}(으)로 시작하기`
+                      ? `${pickedSlot.name}님으로 시작하기`
                       : "이름을 골라 주세요"}
               </button>
             </form>
@@ -250,11 +276,19 @@ export function VotePanel({ pollId }: { pollId: string }) {
           </section>
         ) : (
           <section className="panel">
-            <h2>{me.name}님, 되는 {hasTime ? "시간을" : "날짜를"} 칠해 주세요</h2>
+            <h2 ref={headingRef} tabIndex={-1}>
+              {me.submittedAt
+                ? `${me.name}님의 응답입니다`
+                : `${me.name}님, 되는 ${hasTime ? "시간을" : "날짜를"} 칠해 주세요`}
+            </h2>
             <p className="muted">
+              {me.submittedAt ? "바뀐 일정이 있으면 다시 칠하고 저장하세요. " : ""}
               {hasTime
                 ? "칸을 누르거나 쭉 끌어서 칠합니다. 날짜를 누르면 하루가 한 번에 칠해집니다."
                 : "되는 날짜를 누르세요."}
+              {hasTime && getPollHours(poll).length > 8
+                ? " 화면을 내리려면 왼쪽 시간 글자를 잡고 미세요."
+                : ""}
             </p>
             <AvailabilityGrid
               dates={poll.dates}
@@ -275,10 +309,11 @@ export function VotePanel({ pollId }: { pollId: string }) {
                   {error}
                 </p>
               ) : null}
-              {isSaved ? (
+              {isSaved || (me.submittedAt && !isDirty) ? (
                 <>
                   <p className="saved" role="status">
-                    저장했습니다. 이 휴대폰에서 언제든 고칠 수 있습니다.
+                    {isSaved ? "제출했습니다. 고맙습니다!" : "제출한 상태입니다."} 이
+                    휴대폰에서 언제든 고칠 수 있습니다.
                   </p>
                   <Link className="button full" href={`/polls/${poll.id}/results`}>
                     모두의 결과 보기
@@ -291,23 +326,27 @@ export function VotePanel({ pollId }: { pollId: string }) {
                   </p>
                   <button
                     className="button full"
-                    disabled={isSaving || (Boolean(me.submittedAt) && !isDirty)}
+                    disabled={isSaving}
                     type="button"
                     onClick={handleSubmit}
                   >
                     {isSaving
-                      ? "저장하는 중"
-                      : !me.submittedAt
-                        ? "제출하기"
-                        : isDirty
-                          ? "수정한 내용 저장"
-                          : "제출 완료"}
+                      ? "제출하는 중"
+                      : me.submittedAt
+                        ? "수정한 내용 제출"
+                        : "제출하기"}
                   </button>
                 </>
               )}
             </div>
           </section>
         )}
+        {me ? (
+          <p className="hint">
+            {me.name}님이 아닌가요? 모임장에게 자리를 비워 달라고 하면 이름을 다시
+            고를 수 있습니다.
+          </p>
+        ) : null}
       </div>
     </main>
   );

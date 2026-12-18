@@ -176,7 +176,7 @@ end;
 $$;
 
 -- p_expected_version이 null이면 새 약속을 만든다.
--- 값이 있으면 그 버전일 때만 저장하고, 아니면 40001 오류를 낸다.
+-- 값이 있으면 그 버전일 때만 저장하고, 아니면 version_conflict 오류를 낸다.
 create or replace function app_save_poll(
   p_app_secret text,
   p_poll jsonb,
@@ -227,7 +227,8 @@ begin
       and version = p_expected_version;
 
     if not found then
-      raise exception 'version_conflict' using errcode = '40001';
+      -- 40001은 쓰지 않는다. 일부 PostgREST 버전이 끝없이 재시도한다.
+      raise exception 'version_conflict';
     end if;
   end if;
 

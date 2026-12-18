@@ -72,6 +72,7 @@ describe("buildConfirmNotice", () => {
         endsAt: "2026-12-19T22:00:00+09:00",
         hasTime: true,
         attendeeNames: ["민수", "지영"],
+        maybeNames: ["하은"],
         url: URL,
       }),
     ).toBe(
@@ -80,6 +81,7 @@ describe("buildConfirmNotice", () => {
         "날짜: 12월 19일 (토) 19:30~22:00",
         "장소: 장소 미정",
         "참석: 민수, 지영",
+        "미정: 하은",
         `일정 확인: ${URL}`,
       ].join("\n"),
     );
@@ -92,10 +94,12 @@ describe("buildConfirmNotice", () => {
       endsAt: "2026-12-20T00:00:00+09:00",
       hasTime: false,
       attendeeNames: [],
+      maybeNames: [],
       url: URL,
     });
 
     expect(notice).toContain("날짜: 12월 19일 (토)\n");
     expect(notice).toContain("참석: 참석자 확인 중");
+    expect(notice).not.toContain("미정:");
   });
 });

@@ -9,7 +9,10 @@ interface HeatmapGridProps extends GridShape {
   summary: Record<string, CellSummary>;
 }
 
-const nameList = (people: Participant[]) =>
+/** 가장 진한 칸에서도 검은 글자가 읽히는 농도. */
+const MAX_ALPHA = 0.7;
+
+export const nameList = (people: Participant[]) =>
   people.map((item) => item.name).join(", ") || "없음";
 
 export function HeatmapGrid({ summary, ...shape }: HeatmapGridProps) {
@@ -26,9 +29,11 @@ export function HeatmapGrid({ summary, ...shape }: HeatmapGridProps) {
             <button
               aria-label={`${label} 가능 ${cell.available.length}명, 애매 ${cell.maybe.length}명`}
               aria-pressed={selected?.key === key}
-              className={`grid-cell heat ${cell.ratio > 0.8 ? "strong" : ""} ${className}`}
+              className={`grid-cell heat ${className}`}
               key={key}
-              style={{ backgroundColor: `rgb(24 122 98 / ${cell.ratio})` }}
+              style={{
+                backgroundColor: `rgb(24 122 98 / ${cell.ratio * MAX_ALPHA})`,
+              }}
               type="button"
               onClick={() => setSelected({ key, label })}
             >

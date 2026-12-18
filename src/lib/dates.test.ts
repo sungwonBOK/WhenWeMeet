@@ -3,6 +3,7 @@ import {
   addDays,
   addMonths,
   formatKoreanDate,
+  formatKstRange,
   formatKstDateTime,
   formatKstTime,
   formatShortDate,
@@ -54,5 +55,18 @@ describe("dates", () => {
       "12월 19일 (토) 19:30",
     );
     expect(formatKstTime("2026-12-19T22:00:00+09:00")).toBe("22:00");
+  });
+
+  it("범위가 자정을 넘으면 다음 날임을 밝힌다", () => {
+    const start = "2026-12-19T19:30:00+09:00";
+    expect(formatKstRange(start, "2026-12-19T22:00:00+09:00")).toBe(
+      "12월 19일 (토) 19:30~22:00",
+    );
+    expect(formatKstRange(start, "2026-12-20T00:00:00+09:00")).toBe(
+      "12월 19일 (토) 19:30~24:00",
+    );
+    expect(formatKstRange(start, "2026-12-20T01:00:00+09:00")).toBe(
+      "12월 19일 (토) 19:30~다음 날 01:00",
+    );
   });
 });

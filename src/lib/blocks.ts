@@ -180,11 +180,15 @@ export function listAttendees(
   poll: EventPoll,
   startsAt: string,
   endsAt: string,
-): Pick<RecommendedBlock, "available" | "maybe"> {
+): Pick<RecommendedBlock, "available" | "maybe" | "unavailable"> & {
+  /** 참여자에게 물어보지 않은 시간이 섞여 있으면 false. */
+  isFullyAsked: boolean;
+} {
   const respondents = poll.participants.filter((item) => item.submittedAt);
   const statusOf = buildStatusLookup(poll);
   const date = startsAt.slice(0, 10);
   let hours = getPollHours(poll);
+  let isFullyAsked = true;
 
   if (poll.timeRange) {
     const startHour = Number(startsAt.slice(11, 13));
@@ -192,13 +196,17 @@ export function listAttendees(
     const endHour = endsNextDay
       ? 24
       : Number(endsAt.slice(11, 13)) + (endsAt.slice(14, 16) === "00" ? 0 : 1);
+    isFullyAsked =
+      startHour >= poll.timeRange.startHour &&
+      endHour <= poll.timeRange.endHour &&
+      !(endsNextDay && endsAt.slice(11, 16) !== "00:00");
     hours = hours.filter((hour) => hour >= startHour && hour < endHour);
   }
 
   const statuses = respondents.map((item) =>
     worstStatus(statusOf, item.id, date, hours),
   );
-  const { available, maybe } = groupByStatus(respondents, statuses);
+  const { score: _score, ...groups } = groupByStatus(respondents, statuses);
 
-  return { available, maybe };
+  return { ...groups, isFullyAsked };
 }

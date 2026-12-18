@@ -148,6 +148,17 @@ describe("claimSlotInPoll", () => {
     expect(result.ok && result.poll.participants[4].name).toBe("가".repeat(20));
   });
 
+  it("응답을 못 받아 다시 보내도 같은 기기는 이미 고른 자리를 돌려받는다", () => {
+    const poll = makePoll();
+    const slotId = poll.participants[0].id;
+    const first = claimSlotInPoll(poll, { mode: "existing", slotId }, "h", NOW);
+    if (!first.ok) throw new Error("선택 실패");
+
+    expect(
+      claimSlotInPoll(first.poll, { mode: "existing", slotId }, "h", NOW),
+    ).toEqual({ ok: true, poll: first.poll, participantId: slotId });
+  });
+
   it("없는 자리는 고를 수 없다", () => {
     expect(
       claimSlotInPoll(makePoll(), { mode: "existing", slotId: "x" }, "h", NOW),

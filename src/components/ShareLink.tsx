@@ -14,7 +14,7 @@ export function ShareLink({ title, url }: ShareLinkProps) {
   async function handleCopy() {
     const text = `[${title}] 가능한 시간을 골라 주세요. 로그인 없이 30초면 끝나요.\n${url}`;
     setStatus((await copyText(text)) ? "copied" : "failed");
-    window.setTimeout(() => setStatus(undefined), 2500);
+    window.setTimeout(() => setStatus(undefined), 4000);
   }
 
   return (
@@ -24,11 +24,12 @@ export function ShareLink({ title, url }: ShareLinkProps) {
         받은 사람은 로그인 없이 이름만 고르고 답할 수 있습니다.
       </p>
       <button className="button full" type="button" onClick={handleCopy}>
-        {status === "copied" ? "복사했습니다. 단톡방에 붙여 넣으세요" : "초대 문구 복사"}
+        초대 문구 복사
       </button>
-      {status === "failed" ? (
-        <p className="hint error">복사하지 못했습니다. 링크: {url}</p>
-      ) : null}
+      <p className={`hint ${status === "failed" ? "error" : ""}`} role="status">
+        {status === "copied" ? "복사했습니다. 단톡방에 붙여 넣으세요." : null}
+        {status === "failed" ? `복사하지 못했습니다. 링크: ${url}` : null}
+      </p>
     </section>
   );
 }

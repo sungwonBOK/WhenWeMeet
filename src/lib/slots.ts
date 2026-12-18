@@ -1,5 +1,5 @@
 import { cellKey, getPollHours } from "@/lib/availability";
-import { MAX_NAME_LENGTH } from "@/lib/constants";
+import { cleanName } from "@/lib/names";
 import type {
   AvailabilityCell,
   CellInput,
@@ -76,7 +76,11 @@ export function claimSlotInPoll(
   now: Date = new Date(),
 ): SlotResult {
   const claimedAt = now.toISOString();
-  const name = choice.name?.trim().slice(0, MAX_NAME_LENGTH) ?? "";
+  // 같은 기기가 다시 보낸 요청이면 이미 가진 자리를 돌려준다.
+  const ownedId = findParticipantIdByTokenHash(poll, tokenHash);
+  if (ownedId) return { ok: true, poll, participantId: ownedId };
+
+  const name = cleanName(choice.name ?? "");
   const isNameTaken = poll.participants.some((item) => item.name === name);
 
   if (choice.mode === "new") {

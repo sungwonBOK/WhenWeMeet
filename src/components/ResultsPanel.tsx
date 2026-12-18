@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { EditableMessage } from "@/components/EditableMessage";
-import { HeatmapGrid } from "@/components/HeatmapGrid";
+import { HeatmapGrid, nameList } from "@/components/HeatmapGrid";
+import { ShareLink } from "@/components/ShareLink";
 import { StatusScreen } from "@/components/StatusScreen";
 import { signInWithKakao } from "@/lib/authStore";
 import { getPollHours } from "@/lib/availability";
@@ -14,7 +15,7 @@ import {
   type RecommendedBlock,
 } from "@/lib/blocks";
 import { toConfirmRange, type ConfirmDraft } from "@/lib/confirmRange";
-import { formatKoreanDate, formatKstDateTime, formatKstTime } from "@/lib/dates";
+import { formatKoreanDate, formatKstRange } from "@/lib/dates";
 import {
   buildConfirmNotice,
   buildReminderMessage,
@@ -43,6 +44,9 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
   const [draft, setDraft] = useState<ConfirmDraft>();
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [showOptions, setShowOptions] = useState(false);
+  const [place, setPlace] = useState("");
+  const triggerRef = useRef<HTMLElement | null>(null);
   const confirmRef = useRef<HTMLElement>(null);
   const poll = view?.poll;
   const recommendation = useMemo(
@@ -69,8 +73,17 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
   const isConfirmed =
     poll.status === "confirmed" && confirmedStartsAt && confirmedEndsAt;
 
-  function openConfirm(block?: RecommendedBlock) {
+  const attendees =
+    confirmedStartsAt && confirmedEndsAt
+      ? listAttendees(poll, confirmedStartsAt, confirmedEndsAt)
+      : undefined;
+  const range = draft && toConfirmRange(draft, hasTime);
+  const preview = range && listAttendees(poll, range.startsAt, range.endsAt);
+  const lengthOptions = [1, 2, 3, 4].filter((value) => value <= hours.length);
+
+  function openConfirm(block: RecommendedBlock | undefined = blocks[0]) {
     if (!poll) return;
+    triggerRef.current = document.activeElement as HTMLElement | null;
     setError(undefined);
     setDraft(
       block
@@ -86,9 +99,18 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
           },
     );
     window.setTimeout(
-      () => confirmRef.current?.scrollIntoView({ block: "center" }),
+      () => {
+        confirmRef.current?.scrollIntoView({ block: "center" });
+        confirmRef.current?.focus({ preventScroll: true });
+      },
       0,
     );
+  }
+
+  function closeConfirm() {
+    setDraft(undefined);
+    setError(undefined);
+    triggerRef.current?.focus();
   }
 
   async function run(action: () => Promise<typeof view>) {
@@ -106,13 +128,10 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
   }
 
   async function handleConfirm() {
-    const range = draft && toConfirmRange(draft, hasTime);
-    if (!range) {
-      setError("시작과 종료 시각을 확인해 주세요.");
-      return;
-    }
+    if (!range) return;
     if (await run(() => confirmPoll(pollId, range.startsAt, range.endsAt))) {
       setDraft(undefined);
+      setShowOptions(false);
       window.scrollTo({ top: 0 });
     }
   }
@@ -139,124 +158,147 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
             <h2>일정이 확정되었습니다</h2>
             <p className="big">
               {hasTime
-                ? `${formatKstDateTime(confirmedStartsAt)}~${formatKstTime(confirmedEndsAt)}`
+                ? formatKstRange(confirmedStartsAt, confirmedEndsAt)
                 : formatKoreanDate(confirmedStartsAt.slice(0, 10))}
             </p>
-            {isHost ? (
-              <EditableMessage
-                copyLabel="공지문 복사"
-                id="notice"
-                initialText={buildConfirmNotice({
-                  title: poll.title,
-                  startsAt: confirmedStartsAt,
-                  endsAt: confirmedEndsAt,
-                  hasTime,
-                  attendeeNames: listAttendees(
-                    poll,
-                    confirmedStartsAt,
-                    confirmedEndsAt,
-                  ).available.map((item) => item.name),
-                  url,
-                })}
-                label="단톡방에 올릴 공지문 (장소를 적어서 보내세요)"
-              />
+            {isHost && attendees ? (
+              <>
+                <div className="field">
+                  <label htmlFor="place">장소 (선택)</label>
+                  <input
+                    id="place"
+                    maxLength={60}
+                    placeholder="예: 강남역 2번 출구"
+                    value={place}
+                    onChange={(event) => setPlace(event.target.value)}
+                  />
+                </div>
+                <EditableMessage
+                  autoText={buildConfirmNotice({
+                    title: poll.title,
+                    startsAt: confirmedStartsAt,
+                    endsAt: confirmedEndsAt,
+                    hasTime,
+                    location: place,
+                    attendeeNames: attendees.available.map((item) => item.name),
+                    maybeNames: attendees.maybe.map((item) => item.name),
+                    url,
+                  })}
+                  copyLabel="공지문 복사"
+                  id="notice"
+                  label="단톡방에 올릴 공지문"
+                />
+              </>
             ) : null}
           </section>
         ) : null}
 
-        <section className="panel">
-          <div className="section-title">
-            <h2>추천 {hasTime ? "시간" : "날짜"}</h2>
-            <span className="muted">
-              {poll.participants.length}명 중 {respondents.length}명 응답
-            </span>
-          </div>
+        {isConfirmed && isHost && !showOptions ? (
+          <button
+            className="button secondary full"
+            type="button"
+            onClick={() => setShowOptions(true)}
+          >
+            일정 바꾸기
+          </button>
+        ) : null}
 
-          {hasTime && respondents.length > 0 && hours.length > 1 ? (
-            <label className="inline-select">
-              모임 길이
-              <select
-                value={minHours}
-                onChange={(event) => setMinHours(Number(event.target.value))}
-              >
-                {[1, 2, 3, 4, 5, 6]
-                  .filter((value) => value <= hours.length)
-                  .map((value) => (
-                    <option key={value} value={value}>
-                      {value === 1 ? "상관없음" : `${value}시간 이상`}
-                    </option>
+        {!isConfirmed || showOptions ? (
+          <section className="panel">
+            <div className="section-title">
+              <h2>추천 {hasTime ? "시간" : "날짜"}</h2>
+              <span className="muted">
+                {poll.participants.length}명 중 {respondents.length}명 응답
+              </span>
+            </div>
+
+            {hasTime && respondents.length > 0 && hours.length > 1 ? (
+              <div className="length-row" role="group" aria-label="모임 길이">
+                <span>몇 시간 모이나요?</span>
+                <div>
+                  {lengthOptions.map((value) => (
+                    <button
+                      aria-pressed={minHours === value}
+                      key={value}
+                      type="button"
+                      onClick={() => setMinHours(value)}
+                    >
+                      {value}시간+
+                    </button>
                   ))}
-              </select>
-            </label>
-          ) : null}
+                </div>
+              </div>
+            ) : null}
 
-          {respondents.length === 0 ? (
-            <p className="muted">
-              아직 답한 사람이 없습니다. 답이 들어오면 가장 많이 모일 수 있는{" "}
-              {hasTime ? "시간을" : "날짜를"} 여기에 보여 줍니다.
-            </p>
-          ) : blocks.length === 0 ? (
-            <p className="muted">
-              {minHours > 1
-                ? "이만큼 길게 모일 수 있는 시간이 없습니다. 모임 길이를 줄여 보세요."
-                : "답한 사람 모두 되는 시간이 없다고 했습니다."}
-            </p>
-          ) : null}
+            {respondents.length === 0 ? (
+              <p className="muted">
+                아직 답한 사람이 없습니다. 답이 들어오면 가장 많이 모일 수 있는{" "}
+                {hasTime ? "시간을" : "날짜를"} 여기에 보여 줍니다.
+              </p>
+            ) : blocks.length === 0 ? (
+              <p className="muted">
+                {minHours > 1
+                  ? "이만큼 길게 모일 수 있는 시간이 없습니다. 모임 길이를 줄여 보세요."
+                  : `지금까지 답한 사람은 되는 ${hasTime ? "시간이" : "날짜가"} 없다고 했습니다.`}
+              </p>
+            ) : null}
 
-          {requiresHostChoice ? (
-            <p className="hint">조건이 똑같은 후보가 여럿입니다. 모임장이 골라 주세요.</p>
-          ) : null}
+            {requiresHostChoice ? (
+              <p className="hint">
+                조건이 똑같은 후보가 여럿입니다.{" "}
+                {isHost ? "하나를 골라 주세요." : "모임장이 고를 예정입니다."}
+              </p>
+            ) : null}
 
-          <ol className="block-list">
-            {blocks.slice(0, 3).map((block, index) => (
-              <li
-                className={`block-card ${index === 0 ? "best" : ""}`}
-                key={`${block.date}-${block.startHour}`}
-              >
-                <strong>{formatBlockTitle(block, hasTime)}</strong>
-                <span
-                  className={`block-tag ${block.unavailable.length ? "partial" : ""}`}
+            <ol className="block-list">
+              {blocks.slice(0, 3).map((block, index) => (
+                <li
+                  className={`block-card ${index === 0 ? "best" : ""}`}
+                  key={`${block.date}-${block.startHour}`}
                 >
-                  {missing.length > 0 && block.unavailable.length === 0
-                    ? "답한 사람 전원 가능"
-                    : formatBlockTag(block)}
-                  {block.maybe.length
-                    ? ` · 애매 ${block.maybe.map((item) => item.name).join(", ")}`
-                    : ""}
-                </span>
-                <span className="muted">
-                  답한 {respondents.length}명 중 {formatExpectedAttendance(block)}{" "}
-                  참석 예상
-                  {missing.length ? ` · 미응답 ${missing.length}명` : ""}
-                </span>
-                {isHost ? (
-                  <button
-                    className={`button ${index === 0 && !isConfirmed ? "" : "secondary"}`}
-                    disabled={isBusy}
-                    type="button"
-                    onClick={() => openConfirm(block)}
+                  <strong>{formatBlockTitle(block, hasTime)}</strong>
+                  <span
+                    className={`block-tag ${block.unavailable.length ? "partial" : ""}`}
                   >
-                    {hasTime ? "이 시간으로" : "이 날짜로"}{" "}
-                    {isConfirmed ? "바꾸기" : "정하기"}
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ol>
+                    {formatBlockTag(block, missing.length > 0)}
+                    {block.maybe.length
+                      ? ` · 애매 ${block.maybe.map((item) => item.name).join(", ")}`
+                      : ""}
+                  </span>
+                  <span className="muted">
+                    답한 {respondents.length}명 중 {formatExpectedAttendance(block)}{" "}
+                    참석 예상
+                    {missing.length ? ` · 미응답 ${missing.length}명` : ""}
+                  </span>
+                  {isHost ? (
+                    <button
+                      className={`button ${index === 0 && !isConfirmed ? "" : "secondary"}`}
+                      disabled={isBusy}
+                      type="button"
+                      onClick={() => openConfirm(block)}
+                    >
+                      {hasTime ? "이 시간으로" : "이 날짜로"}{" "}
+                      {isConfirmed ? "바꾸기" : "정하기"}
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
 
-          {isHost && !draft ? (
-            <button
-              className="link-button"
-              type="button"
-              onClick={() => openConfirm()}
-            >
-              다른 {hasTime ? "시간으로" : "날짜로"} 직접 정하기
-            </button>
-          ) : null}
-        </section>
+            {isHost && !draft ? (
+              <button
+                className="link-button"
+                type="button"
+                onClick={() => openConfirm()}
+              >
+                다른 {hasTime ? "시간으로" : "날짜로"} 직접 정하기
+              </button>
+            ) : null}
+          </section>
+        ) : null}
 
         {isHost && draft ? (
-          <section className="panel highlight" ref={confirmRef}>
+          <section className="panel highlight" ref={confirmRef} tabIndex={-1}>
             <h2>이대로 확정할까요?</h2>
             <div className="form-grid">
               <div className="field">
@@ -303,6 +345,25 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                   <span>까지</span>
                 </div>
               ) : null}
+              {preview ? (
+                <div className="cell-summary" aria-live="polite">
+                  {hasTime ? (
+                    <strong>{formatKstRange(range.startsAt, range.endsAt)}</strong>
+                  ) : null}
+                  <span>가능: {nameList(preview.available)}</span>
+                  <span>애매: {nameList(preview.maybe)}</span>
+                  <span>불가: {nameList(preview.unavailable)}</span>
+                  {!preview.isFullyAsked ? (
+                    <span className="block-tag partial">
+                      모두에게 물어보지 않은 시간이 섞여 있습니다.
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="error-box" role="alert">
+                  종료 시각이 시작 시각보다 빠릅니다.
+                </p>
+              )}
               {missing.length > 0 ? (
                 <p className="hint">
                   아직 {missing.length}명이 답하지 않았습니다. 확정한 뒤에도 다시
@@ -316,7 +377,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
               ) : null}
               <button
                 className="button full"
-                disabled={isBusy}
+                disabled={isBusy || !range}
                 type="button"
                 onClick={handleConfirm}
               >
@@ -326,7 +387,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                 className="button secondary full"
                 disabled={isBusy}
                 type="button"
-                onClick={() => setDraft(undefined)}
+                onClick={closeConfirm}
               >
                 취소
               </button>
@@ -334,15 +395,19 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
           </section>
         ) : null}
 
-        {missing.length > 0 && !isConfirmed ? (
+        {isHost && !isConfirmed && respondents.length === 0 ? (
+          <ShareLink title={poll.title} url={url} />
+        ) : null}
+
+        {missing.length > 0 && respondents.length > 0 && !isConfirmed ? (
           <section className="panel">
             <h2>아직 답하지 않은 사람</h2>
             <p>{describeMissing(missing)}</p>
             {isHost ? (
               <EditableMessage
-                copyLabel="독촉 메시지 복사"
+                copyLabel="부탁 문구 복사"
                 id="reminder"
-                initialText={buildReminderMessage({
+                autoText={buildReminderMessage({
                   title: poll.title,
                   missing,
                   url,
@@ -385,7 +450,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                 {isHost && participant.claimStatus === "claimed" ? (
                   <button
                     aria-label={`${participant.name} 자리 비우기`}
-                    className="link-button"
+                    className="link-button quiet"
                     disabled={isBusy}
                     type="button"
                     onClick={() => handleRelease(participant)}

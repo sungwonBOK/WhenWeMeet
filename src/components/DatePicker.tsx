@@ -38,9 +38,9 @@ export function DatePicker({ value, onChange, min, max, limit }: DatePickerProps
   const [month, setMonth] = useState(monthStart(value[0] ?? min));
   const [hitLimit, setHitLimit] = useState(false);
   /** 누른 날짜와, 다른 날짜로 끌기 시작한 뒤의 동작. */
-  const drag = useRef<{ from: string; mode?: "add" | "remove" } | undefined>(
-    undefined,
-  );
+  const drag = useRef<
+    { from: string; before: string[]; mode?: "add" | "remove" } | undefined
+  >(undefined);
   const wasDragged = useRef(false);
   const latest = useRef(value);
 
@@ -70,7 +70,7 @@ export function DatePicker({ value, onChange, min, max, limit }: DatePickerProps
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     const date = (event.target as HTMLElement).dataset.date;
     wasDragged.current = false;
-    drag.current = date ? { from: date } : undefined;
+    drag.current = date ? { from: date, before: latest.current } : undefined;
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -95,6 +95,15 @@ export function DatePicker({ value, onChange, min, max, limit }: DatePickerProps
     drag.current = undefined;
   }
 
+  /** 화면을 밀려던 동작이었으면 끌면서 바뀐 선택을 되돌린다. */
+  function cancel() {
+    if (drag.current?.mode) {
+      latest.current = drag.current.before;
+      onChange(latest.current);
+    }
+    stop();
+  }
+
   const [year, monthNumber] = month.split("-").map(Number);
 
   return (
@@ -109,7 +118,7 @@ export function DatePicker({ value, onChange, min, max, limit }: DatePickerProps
         >
           ‹
         </button>
-        <strong>
+        <strong aria-live="polite">
           {year}년 {monthNumber}월
         </strong>
         <button
@@ -124,11 +133,13 @@ export function DatePicker({ value, onChange, min, max, limit }: DatePickerProps
       </div>
 
       <div
+        aria-label="날짜 후보"
         className="calendar-grid"
+        role="group"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={stop}
-        onPointerCancel={stop}
+        onPointerCancel={cancel}
         onPointerLeave={stop}
       >
         {WEEKDAYS.map((weekday) => (
@@ -146,8 +157,10 @@ export function DatePicker({ value, onChange, min, max, limit }: DatePickerProps
               disabled={date < min || date > max}
               key={date}
               type="button"
-              onClick={() => {
-                if (!wasDragged.current) apply(date, modeFor(date));
+              onClick={(event) => {
+                if (event.detail === 0 || !wasDragged.current) {
+                  apply(date, modeFor(date));
+                }
                 wasDragged.current = false;
               }}
             >

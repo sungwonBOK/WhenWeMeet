@@ -16,6 +16,5 @@ export async function getRequestUserId(
 }
 
 export function getRequestTokenHash(request: Request): string | undefined {
-  const token = request.headers.get("x-participant-token")?.trim();
-  return token ? hashParticipantToken(token) : undefined;
+  return hashParticipantToken(request.headers.get("x-participant-token"));
 }

@@ -11,13 +11,26 @@ describe("toConfirmRange", () => {
     });
   });
 
-  it("끝이 시작보다 이르면 다음 날로 본다", () => {
+  it("새벽에 끝나면 다음 날로 본다", () => {
     expect(
       toConfirmRange({ date, start: "22:00", end: "00:00" }, true)?.endsAt,
     ).toBe("2026-12-20T00:00:00+09:00");
     expect(
       toConfirmRange({ date, start: "23:00", end: "01:30" }, true)?.endsAt,
     ).toBe("2026-12-20T01:30:00+09:00");
+  });
+
+  it("하루 전체(0시~24시)도 확정할 수 있다", () => {
+    expect(toConfirmRange({ date, start: "00:00", end: "00:00" }, true)).toEqual({
+      startsAt: "2026-12-19T00:00:00+09:00",
+      endsAt: "2026-12-20T00:00:00+09:00",
+    });
+  });
+
+  it("새벽이 아닌데 끝이 시작보다 이르면 실수로 보고 거부한다", () => {
+    expect(
+      toConfirmRange({ date, start: "19:30", end: "18:00" }, true),
+    ).toBeUndefined();
   });
 
   it("날짜만 조율이면 하루 전체다", () => {

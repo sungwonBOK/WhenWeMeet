@@ -225,6 +225,16 @@ describe("listAttendees", () => {
     expect(names(result.available)).toEqual(["민수"]);
   });
 
+  it("물어보지 않은 시간이 섞이면 알려준다", () => {
+    const ask = (start: string, end: string) =>
+      listAttendees(poll, `2026-12-19T${start}:00+09:00`, `${end}:00+09:00`)
+        .isFullyAsked;
+
+    expect(ask("18:00", "2026-12-19T22:00")).toBe(true);
+    expect(ask("12:00", "2026-12-19T14:00")).toBe(false);
+    expect(ask("20:00", "2026-12-20T00:00")).toBe(false);
+  });
+
   it("날짜만 조율이면 그 날짜의 응답을 본다", () => {
     const dateOnly = makePoll(
       { 민수: at([0]), 지영: at([0], "maybe"), 현우: {} },

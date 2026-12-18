@@ -1,30 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { copyText } from "@/lib/clipboard";
 
 interface EditableMessageProps {
   id: string;
   label: string;
-  /** 자동으로 만든 문구. 바뀌면 입력 내용도 새 문구로 바뀐다. */
-  initialText: string;
+  /** 자동으로 만든 문구. */
+  autoText: string;
   copyLabel: string;
 }
 
 export function EditableMessage({
   id,
   label,
-  initialText,
+  autoText,
   copyLabel,
 }: EditableMessageProps) {
-  const [text, setText] = useState(initialText);
+  /** 직접 고친 문구와, 고치기 시작했을 때의 자동 문구. */
+  const [edit, setEdit] = useState<{ text: string; basedOn: string }>();
   const [status, setStatus] = useState<"copied" | "failed">();
-
-  useEffect(() => setText(initialText), [initialText]);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const text = edit?.text ?? autoText;
+  const isOutdated = Boolean(edit) && edit?.basedOn !== autoText;
 
   async function handleCopy() {
-    setStatus((await copyText(text)) ? "copied" : "failed");
-    window.setTimeout(() => setStatus(undefined), 2500);
+    const copied = await copyText(text);
+    setStatus(copied ? "copied" : "failed");
+    if (!copied) areaRef.current?.select();
+    window.setTimeout(() => setStatus(undefined), 4000);
   }
 
   return (
@@ -32,26 +36,38 @@ export function EditableMessage({
       <label htmlFor={id}>{label}</label>
       <textarea
         id={id}
+        ref={areaRef}
         rows={text.split("\n").length + 2}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) =>
+          setEdit({
+            text: event.target.value,
+            basedOn: edit?.basedOn ?? autoText,
+          })
+        }
       />
+      {isOutdated ? (
+        <p className="error-box" role="alert">
+          고치는 사이 일정이나 응답이 바뀌었습니다. 내용을 확인하고 보내 주세요.
+        </p>
+      ) : null}
       <button className="button" type="button" onClick={handleCopy}>
-        {status === "copied" ? "복사했습니다" : copyLabel}
+        {copyLabel}
       </button>
-      {text !== initialText ? (
+      <p className={`hint ${status === "failed" ? "error" : ""}`} role="status">
+        {status === "copied" ? "복사했습니다. 단톡방에 붙여 넣으세요." : null}
+        {status === "failed"
+          ? "복사하지 못했습니다. 문구를 길게 눌러 직접 복사해 주세요."
+          : null}
+      </p>
+      {edit ? (
         <button
           className="link-button"
           type="button"
-          onClick={() => setText(initialText)}
+          onClick={() => setEdit(undefined)}
         >
-          처음 문구로 되돌리기
+          자동 문구로 되돌리기
         </button>
-      ) : null}
-      {status === "failed" ? (
-        <p className="hint error">
-          복사하지 못했습니다. 문구를 길게 눌러 직접 복사해 주세요.
-        </p>
       ) : null}
     </div>
   );

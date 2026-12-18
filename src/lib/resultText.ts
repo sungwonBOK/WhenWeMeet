@@ -11,10 +11,14 @@ export function formatBlockTitle(
   return hasTime ? `${date} ${block.startHour}~${block.endHour}시` : date;
 }
 
-export function formatBlockTag(block: RecommendedBlock): string {
+export function formatBlockTag(
+  block: RecommendedBlock,
+  hasMissing = false,
+): string {
   const names = block.unavailable.map((item) => item.name);
 
-  if (names.length === 0) return "전원 가능";
+  if (names.length === 0 && block.maybe.length > 0) return "불가 없음";
+  if (names.length === 0) return hasMissing ? "답한 사람 전원 가능" : "전원 가능";
   if (names.length === 1) return `${names[0]}만 불가`;
   if (names.length <= MAX_NAMES_IN_TAG) return `${names.join(", ")} 불가`;
 
