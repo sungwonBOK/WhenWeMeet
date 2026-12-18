@@ -1,5 +1,9 @@
+import { cellKey, getPollHours } from "@/lib/availability";
 import type {
+  AvailabilityCell,
+  CellInput,
   CreatePollInput,
+  EventPoll,
   SlotChoice,
   StoredParticipant,
   StoredPoll,
@@ -116,5 +120,110 @@ export function claimSlotInPoll(
           : item,
       ),
     },
+  };
+}
+
+export function findParticipantIdByTokenHash(
+  poll: StoredPoll,
+  tokenHash: string | undefined,
+): string | undefined {
+  if (!tokenHash) return undefined;
+
+  return poll.participants.find(
+    (item) =>
+      item.claimStatus === "claimed" && item.claimTokenHash === tokenHash,
+  )?.id;
+}
+
+export function submitAvailabilityInPoll(
+  poll: StoredPoll,
+  tokenHash: string,
+  cells: CellInput[],
+  now: Date = new Date(),
+): SlotResult {
+  const participantId = findParticipantIdByTokenHash(poll, tokenHash);
+  if (!participantId) return { ok: false, error: "forbidden" };
+
+  const dates = new Set(poll.dates);
+  const hours = new Set(getPollHours(poll));
+  const accepted = new Map<string, AvailabilityCell>();
+
+  for (const cell of cells) {
+    if (!dates.has(cell.date) || !hours.has(cell.hour)) continue;
+    if (cell.status !== "available" && cell.status !== "maybe") continue;
+
+    accepted.set(cellKey(cell.date, cell.hour), {
+      participantId,
+      date: cell.date,
+      hour: cell.hour,
+      status: cell.status,
+    });
+  }
+
+  return {
+    ok: true,
+    participantId,
+    poll: {
+      ...poll,
+      participants: poll.participants.map((item) =>
+        item.id === participantId
+          ? { ...item, submittedAt: now.toISOString() }
+          : item,
+      ),
+      availability: [
+        ...poll.availability.filter(
+          (cell) => cell.participantId !== participantId,
+        ),
+        ...accepted.values(),
+      ],
+    },
+  };
+}
+
+export function releaseSlotInPoll(
+  poll: StoredPoll,
+  participantId: string,
+  now: Date = new Date(),
+): StoredPoll {
+  return {
+    ...poll,
+    participants: poll.participants.map((item) =>
+      item.id === participantId
+        ? {
+            ...item,
+            claimStatus: "unclaimed",
+            claimTokenHash: undefined,
+            submittedAt: undefined,
+            releasedAt: now.toISOString(),
+          }
+        : item,
+    ),
+    availability: poll.availability.filter(
+      (cell) => cell.participantId !== participantId,
+    ),
+  };
+}
+
+export function confirmPollInPoll(
+  poll: StoredPoll,
+  startsAt: string,
+  endsAt: string,
+): StoredPoll {
+  return {
+    ...poll,
+    status: "confirmed",
+    confirmedStartsAt: startsAt,
+    confirmedEndsAt: endsAt,
+  };
+}
+
+export function toPublicPoll(poll: StoredPoll): EventPoll {
+  const { hostUserId: _hostUserId, version: _version, ...rest } = poll;
+
+  return {
+    ...rest,
+    participants: poll.participants.map(
+      ({ claimTokenHash: _claimTokenHash, ...participant }) => participant,
+    ),
   };
 }

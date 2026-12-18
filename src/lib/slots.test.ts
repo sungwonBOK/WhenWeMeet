@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { claimSlotInPoll, createPollFromInput } from "@/lib/slots";
+import {
+  claimSlotInPoll,
+  confirmPollInPoll,
+  createPollFromInput,
+  findParticipantIdByTokenHash,
+  releaseSlotInPoll,
+  submitAvailabilityInPoll,
+  toPublicPoll,
+} from "@/lib/slots";
 import type { CreatePollInput, StoredPoll } from "@/types/poll";
 
 const NOW = new Date("2026-12-17T03:00:00Z");
@@ -114,5 +122,135 @@ describe("claimSlotInPoll", () => {
     expect(
       claimSlotInPoll(makePoll(), { mode: "existing", slotId: "x" }, "h", NOW),
     ).toEqual({ ok: false, error: "slot_not_found" });
+  });
+});
+
+function claimedPoll(): { poll: StoredPoll; slotId: string } {
+  const poll = makePoll();
+  const slotId = poll.participants[0].id;
+  const result = claimSlotInPoll(poll, { mode: "existing", slotId }, "hash-a", NOW);
+  if (!result.ok) throw new Error("선택 실패");
+  return { poll: result.poll, slotId };
+}
+
+describe("submitAvailabilityInPoll", () => {
+  it("범위 안의 가능·애매 칸만 저장하고 제출 시각을 남긴다", () => {
+    const { poll, slotId } = claimedPoll();
+    const result = submitAvailabilityInPoll(
+      poll,
+      "hash-a",
+      [
+        { date: "2026-12-19", hour: 18, status: "available" },
+        { date: "2026-12-19", hour: 19, status: "maybe" },
+        { date: "2026-12-19", hour: 20, status: "unavailable" },
+        { date: "2026-12-25", hour: 18, status: "available" },
+        { date: "2026-12-19", hour: 22, status: "available" },
+      ],
+      NOW,
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.poll.availability).toEqual([
+      { participantId: slotId, date: "2026-12-19", hour: 18, status: "available" },
+      { participantId: slotId, date: "2026-12-19", hour: 19, status: "maybe" },
+    ]);
+    expect(result.poll.participants[0].submittedAt).toBe(NOW.toISOString());
+  });
+
+  it("다시 제출하면 이전 응답을 통째로 바꾼다", () => {
+    const { poll } = claimedPoll();
+    const first = submitAvailabilityInPoll(
+      poll,
+      "hash-a",
+      [{ date: "2026-12-19", hour: 18, status: "available" }],
+      NOW,
+    );
+    if (!first.ok) throw new Error("제출 실패");
+    const second = submitAvailabilityInPoll(
+      first.poll,
+      "hash-a",
+      [{ date: "2026-12-20", hour: 20, status: "maybe" }],
+      NOW,
+    );
+
+    expect(second.ok && second.poll.availability).toHaveLength(1);
+    expect(second.ok && second.poll.availability[0].date).toBe("2026-12-20");
+  });
+
+  it("아무것도 안 칠하고 제출해도 응답한 것으로 친다", () => {
+    const { poll } = claimedPoll();
+    const result = submitAvailabilityInPoll(poll, "hash-a", [], NOW);
+
+    expect(result.ok && result.poll.availability).toEqual([]);
+    expect(result.ok && result.poll.participants[0].submittedAt).toBeTruthy();
+  });
+
+  it("토큰이 맞지 않으면 거부한다", () => {
+    const { poll } = claimedPoll();
+    expect(submitAvailabilityInPoll(poll, "hash-x", [], NOW)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+  });
+});
+
+describe("releaseSlotInPoll", () => {
+  it("자리를 풀면 응답과 토큰이 사라지고 다시 고를 수 있다", () => {
+    const { poll, slotId } = claimedPoll();
+    const submitted = submitAvailabilityInPoll(
+      poll,
+      "hash-a",
+      [{ date: "2026-12-19", hour: 18, status: "available" }],
+      NOW,
+    );
+    if (!submitted.ok) throw new Error("제출 실패");
+
+    const released = releaseSlotInPoll(submitted.poll, slotId, NOW);
+    const slot = released.participants[0];
+    expect(slot.claimStatus).toBe("unclaimed");
+    expect(slot.claimTokenHash).toBeUndefined();
+    expect(slot.submittedAt).toBeUndefined();
+    expect(released.availability).toEqual([]);
+
+    expect(submitAvailabilityInPoll(released, "hash-a", [], NOW)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(
+      claimSlotInPoll(released, { mode: "existing", slotId }, "hash-b", NOW).ok,
+    ).toBe(true);
+  });
+});
+
+describe("confirmPollInPoll", () => {
+  it("확정 시각을 남기고 상태를 바꾼다", () => {
+    const confirmed = confirmPollInPoll(
+      makePoll(),
+      "2026-12-19T19:30:00+09:00",
+      "2026-12-19T21:00:00+09:00",
+    );
+    expect(confirmed.status).toBe("confirmed");
+    expect(confirmed.confirmedStartsAt).toBe("2026-12-19T19:30:00+09:00");
+    expect(confirmed.confirmedEndsAt).toBe("2026-12-19T21:00:00+09:00");
+  });
+});
+
+describe("브라우저로 내보내는 약속", () => {
+  it("모임장 식별자와 토큰 해시를 담지 않는다", () => {
+    const { poll } = claimedPoll();
+    const text = JSON.stringify(toPublicPoll(poll));
+
+    expect(text).not.toContain("host-1");
+    expect(text).not.toContain("hash-a");
+    expect(text).not.toContain("version");
+    expect(text).toContain("민수");
+  });
+
+  it("토큰 해시로 내 자리를 찾는다", () => {
+    const { poll, slotId } = claimedPoll();
+    expect(findParticipantIdByTokenHash(poll, "hash-a")).toBe(slotId);
+    expect(findParticipantIdByTokenHash(poll, "hash-x")).toBeUndefined();
+    expect(findParticipantIdByTokenHash(poll, undefined)).toBeUndefined();
   });
 });
