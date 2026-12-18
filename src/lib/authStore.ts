@@ -1,58 +1,18 @@
 "use client";
 
-import { createSupabaseBrowserClient } from "@/lib/supabaseBrowser";
+export async function isLoggedIn(): Promise<boolean> {
+  const response = await fetch("/api/auth/me");
+  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
 
-export interface CurrentUser {
-  id: string;
-  displayName?: string;
-  email?: string;
+  const { userId } = (await response.json()) as { userId: string | null };
+  return Boolean(userId);
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | undefined> {
-  const supabase = createSupabaseBrowserClient();
-  const { data, error } = await supabase.auth.getUser();
-
-  if (error || !data.user) return undefined;
-
-  return {
-    id: data.user.id,
-    displayName:
-      typeof data.user.user_metadata?.name === "string"
-        ? data.user.user_metadata.name
-        : undefined,
-    email: data.user.email,
-  };
-}
-
-export async function signInWithKakao(nextPath?: string): Promise<void> {
-  const supabase = createSupabaseBrowserClient();
-  const next = nextPath || window.location.pathname;
-  const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
-    next,
-  )}`;
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "kakao",
-    options: {
-      redirectTo,
-    },
-  });
-
-  if (error) {
-    throw new Error(error.message);
-  }
+/** 카카오 로그인 화면으로 떠난다. 끝나면 nextPath로 돌아온다. */
+export function goToKakaoLogin(nextPath: string): void {
+  window.location.href = `/api/auth/kakao/login?next=${encodeURIComponent(nextPath)}`;
 }
 
 export async function signOut(): Promise<void> {
-  const supabase = createSupabaseBrowserClient();
-  const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-}
-
-export async function getAccessToken(): Promise<string | undefined> {
-  const supabase = createSupabaseBrowserClient();
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token;
+  await fetch("/api/auth/me", { method: "DELETE" });
 }

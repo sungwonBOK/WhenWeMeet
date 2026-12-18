@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DatePicker } from "@/components/DatePicker";
-import { getCurrentUser, signInWithKakao } from "@/lib/authStore";
+import { goToKakaoLogin, isLoggedIn as checkLogin } from "@/lib/authStore";
 import { MAX_MONTHS_AHEAD, MAX_POLL_DATES } from "@/lib/constants";
 import { addMonths, todayInKst } from "@/lib/dates";
 import {
@@ -85,11 +85,11 @@ export function PollCreator() {
 
   useEffect(() => {
     setDraft(loadDraft(today));
-    getCurrentUser()
-      .then((user) => {
-        setIsLoggedIn(Boolean(user));
+    checkLogin()
+      .then((loggedIn) => {
+        setIsLoggedIn(loggedIn);
         // 로그인을 취소하고 돌아온 경우에도 표시는 지운다.
-        if (takeResumeFlag() && user) setShouldResume(true);
+        if (takeResumeFlag() && loggedIn) setShouldResume(true);
       })
       .catch(() => setIsLoggedIn(false));
   }, [today]);
@@ -151,7 +151,7 @@ export function PollCreator() {
     try {
       if (!isLoggedIn) {
         sessionStorage.setItem(RESUME_KEY, "1");
-        await signInWithKakao("/polls/new");
+        goToKakaoLogin("/polls/new");
         return;
       }
       const poll = await createPoll(validation.value);

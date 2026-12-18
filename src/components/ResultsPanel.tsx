@@ -6,7 +6,7 @@ import { EditableMessage } from "@/components/EditableMessage";
 import { HeatmapGrid, nameList } from "@/components/HeatmapGrid";
 import { ShareLink } from "@/components/ShareLink";
 import { StatusScreen } from "@/components/StatusScreen";
-import { signInWithKakao } from "@/lib/authStore";
+import { goToKakaoLogin } from "@/lib/authStore";
 import { getPollHours } from "@/lib/availability";
 import {
   listAttendees,
@@ -493,11 +493,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
             <button
               className="link-button"
               type="button"
-              onClick={() =>
-                signInWithKakao(`/polls/${poll.id}/results`).catch(() =>
-                  setError("로그인을 시작하지 못했습니다."),
-                )
-              }
+              onClick={() => goToKakaoLogin(`/polls/${poll.id}/results`)}
             >
               카카오 로그인
             </button>

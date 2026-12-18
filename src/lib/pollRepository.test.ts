@@ -5,28 +5,21 @@ import {
   getStoredPoll,
   listPollsByHost,
   updatePoll,
-} from "@/lib/supabasePollRepository";
+} from "@/lib/pollRepository";
 import {
   claimSlotInPoll,
   confirmPollInPoll,
   releaseSlotInPoll,
   submitAvailabilityInPoll,
 } from "@/lib/slots";
-import {
-  callLocalRpc,
-  createLocalDatabase,
-  TEST_APP_SECRET,
-} from "@/testing/localDatabase";
+import { createLocalDatabase } from "@/testing/localDatabase";
 import type { CreatePollInput, StoredPoll } from "@/types/poll";
 
 let db: PGlite;
 
-vi.mock("@/lib/supabaseServer", () => ({
-  getSupabaseAppSecret: () => TEST_APP_SECRET,
-  createSupabaseServerClient: () => ({
-    rpc: (name: string, args: Record<string, unknown>) =>
-      callLocalRpc(db, name, args),
-  }),
+vi.mock("@/lib/database", () => ({
+  query: async (text: string, values: unknown[]) =>
+    (await db.query(text, values)).rows,
 }));
 
 const input: CreatePollInput = {
@@ -133,31 +126,12 @@ describe("약속 저장소", () => {
   });
 });
 
-describe("DB 함수 접근", () => {
-  it("비밀 값이 틀리면 거부한다", async () => {
-    const { error } = await callLocalRpc(db, "app_get_poll", {
-      p_app_secret: "wrong",
-      p_poll_id: "x",
-    });
-    expect(error?.message).toContain("Invalid app secret");
-  });
-
-  it("버전이 다르면 저장하지 않고, 자동 재시도를 부르지 않는 코드를 쓴다", async () => {
+describe("저장 버전", () => {
+  it("읽은 뒤 다른 저장이 끼어들었으면 덮어쓰지 않는다", async () => {
     const poll = await createPoll(input, "host-a");
-    const { error } = await callLocalRpc(db, "app_save_poll", {
-      p_app_secret: TEST_APP_SECRET,
-      p_poll: poll,
-      p_expected_version: 99,
-    });
-    expect(error?.message).toContain("version_conflict");
-    // 40001은 일부 PostgREST 버전이 끝없이 재시도한다.
-    expect(error?.code).toBe("P0001");
-  });
-
-  it("익명 역할은 비밀 값 없이 약속을 꺼낼 수 없다", async () => {
-    const { rows } = await db.query<{ allowed: boolean }>(
-      "select has_function_privilege('anon', 'app_poll_to_json(text)', 'execute') as allowed",
-    );
-    expect(rows[0].allowed).toBe(false);
+    await expect(
+      db.query("select app_save_poll($1::jsonb, $2)", [JSON.stringify(poll), 99]),
+    ).rejects.toThrow("version_conflict");
+    expect((await getStoredPoll(poll.id))?.version).toBe(1);
   });
 });

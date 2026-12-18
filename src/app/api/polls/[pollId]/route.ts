@@ -68,7 +68,7 @@ export async function GET(request: Request, context: RouteContext) {
 
   return respond(
     poll,
-    await getRequestUserId(request),
+    getRequestUserId(request),
     getRequestTokenHash(request),
   );
 }
@@ -87,7 +87,7 @@ async function handlePatch(request: Request, context: RouteContext) {
   const body = (await request.json().catch(() => null)) as PatchBody | null;
   if (!body) return fail("invalid_body", 400);
 
-  const userId = await getRequestUserId(request);
+  const userId = getRequestUserId(request);
   const tokenHash = getRequestTokenHash(request);
   const outcome: { error?: SlotError } = {};
   let poll: StoredPoll | undefined;

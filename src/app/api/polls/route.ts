@@ -6,7 +6,7 @@ import { getRequestUserId } from "@/lib/serverAuth";
 import { toPublicPoll } from "@/lib/slots";
 
 export async function GET(request: Request) {
-  const userId = await getRequestUserId(request);
+  const userId = getRequestUserId(request);
   if (!userId) return NextResponse.json({ polls: [] });
 
   const polls = await listPollsByHost(userId);
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const userId = await getRequestUserId(request);
+  const userId = getRequestUserId(request);
   if (!userId) {
     return NextResponse.json({ error: "login_required" }, { status: 401 });
   }

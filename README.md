@@ -12,10 +12,10 @@
 ```bash
 npm install
 npm run dev:local   # 실제 DB·카카오 없이 체험 (http://localhost:3100, 끄면 데이터가 사라짐)
-npm run dev         # .env.local의 Supabase에 연결 (http://localhost:3000)
+npm run dev         # .env.local의 DB와 카카오에 연결 (http://localhost:3000)
 ```
 
-`npm run dev`를 쓰려면 `supabase/migrations`의 SQL이 해당 Supabase 프로젝트에 모두 적용되어 있어야 합니다. 환경 변수는 `.env.example`, 카카오 로그인 설정은 [docs/kakao-auth-setup.md](docs/kakao-auth-setup.md)를 참고하세요.
+`npm run dev`에 필요한 준비와 배포 방법은 [docs/deploy.md](docs/deploy.md)에 있습니다. 환경 변수 목록은 `.env.example`을 참고하세요.
 
 ## 검사
 

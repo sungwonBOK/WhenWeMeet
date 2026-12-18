@@ -1,20 +1,8 @@
--- 후보 투표 방식을 표 방식으로 교체한다. 기존 약속 데이터는 버린다.
+-- 표 방식 약속 조율. 일반 Postgres에서 그대로 실행된다.
 
-drop function if exists app_list_polls(text);
-drop function if exists app_get_poll(text, text);
-drop function if exists app_save_poll(text, jsonb);
-drop function if exists app_clear_polls(text);
-drop function if exists app_poll_to_json(text);
-
-alter table if exists event_polls
-  drop constraint if exists event_polls_confirmed_option_fk;
-drop table if exists confirmed_event_details;
-drop table if exists votes;
-drop table if exists event_options;
-drop table if exists participant_slots;
-drop table if exists event_polls;
-drop type if exists vote_status;
-
+create type poll_status as enum ('voting', 'confirmed', 'cancelled');
+create type participant_source as enum ('host_entered', 'empty_slot', 'self_created');
+create type participant_claim_status as enum ('unclaimed', 'claimed');
 create type availability_status as enum ('available', 'maybe');
 
 create table event_polls (
@@ -74,16 +62,9 @@ create table availability (
 
 create index availability_poll_idx on availability(poll_id);
 
-alter table event_polls enable row level security;
-alter table poll_dates enable row level security;
-alter table participant_slots enable row level security;
-alter table availability enable row level security;
-
 create or replace function app_poll_to_json(p_poll_id text)
 returns jsonb
 language sql
-security definer
-set search_path = public
 as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'id', p.id,
@@ -143,30 +124,22 @@ as $$
   where p.id = p_poll_id;
 $$;
 
-create or replace function app_get_poll(p_app_secret text, p_poll_id text)
+create or replace function app_get_poll(p_poll_id text)
 returns jsonb
 language plpgsql
-security definer
-set search_path = public
 as $$
 begin
-  perform app_validate_secret(p_app_secret);
   return app_poll_to_json(p_poll_id);
 end;
 $$;
 
 create or replace function app_list_polls_by_host(
-  p_app_secret text,
   p_host_user_id text
 )
 returns jsonb
 language plpgsql
-security definer
-set search_path = public
 as $$
 begin
-  perform app_validate_secret(p_app_secret);
-
   return coalesce((
     select jsonb_agg(app_poll_to_json(id) order by created_at desc)
     from event_polls
@@ -178,20 +151,15 @@ $$;
 -- p_expected_version이 null이면 새 약속을 만든다.
 -- 값이 있으면 그 버전일 때만 저장하고, 아니면 version_conflict 오류를 낸다.
 create or replace function app_save_poll(
-  p_app_secret text,
   p_poll jsonb,
   p_expected_version integer
 )
 returns jsonb
 language plpgsql
-security definer
-set search_path = public
 as $$
 declare
   v_poll_id text := p_poll->>'id';
 begin
-  perform app_validate_secret(p_app_secret);
-
   if v_poll_id is null or v_poll_id = '' then
     raise exception 'Poll id is required';
   end if;
@@ -227,7 +195,6 @@ begin
       and version = p_expected_version;
 
     if not found then
-      -- 40001은 쓰지 않는다. 일부 PostgREST 버전이 끝없이 재시도한다.
       raise exception 'version_conflict';
     end if;
   end if;
@@ -270,8 +237,3 @@ begin
   return app_poll_to_json(v_poll_id);
 end;
 $$;
-
-revoke all on function app_poll_to_json(text) from public, anon, authenticated;
-grant execute on function app_get_poll(text, text) to anon, authenticated;
-grant execute on function app_list_polls_by_host(text, text) to anon, authenticated;
-grant execute on function app_save_poll(text, jsonb, integer) to anon, authenticated;

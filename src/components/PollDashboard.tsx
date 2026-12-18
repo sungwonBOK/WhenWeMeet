@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getCurrentUser, signInWithKakao, signOut } from "@/lib/authStore";
+import { goToKakaoLogin, isLoggedIn, signOut } from "@/lib/authStore";
 import { formatKstDateTime, formatKoreanDate, formatShortDate } from "@/lib/dates";
 import { listMyPolls } from "@/lib/pollStore";
 import type { EventPoll } from "@/types/poll";
@@ -29,7 +29,7 @@ export function PollDashboard() {
 
   useEffect(() => {
     async function load() {
-      if (!(await getCurrentUser())) return setState("guest");
+      if (!(await isLoggedIn())) return setState("guest");
       setPolls(await listMyPolls());
       setState("ready");
     }
@@ -46,7 +46,7 @@ export function PollDashboard() {
         <button
           className="link-button"
           type="button"
-          onClick={() => signInWithKakao("/").catch(() => setState("failed"))}
+          onClick={() => goToKakaoLogin("/")}
         >
           카카오 로그인
         </button>

@@ -192,7 +192,8 @@
 
 ### 배포
 
-- Vercel + 기존 Supabase 프로젝트로 배포합니다.
+- (2026-12-19 변경) Supabase 대신 Neon 무료 Postgres를 씁니다. 가끔 쓰는 앱인데 Supabase 무료 프로젝트는 쓰지 않으면 정지되기 때문입니다. 카카오 로그인은 앱이 직접 처리합니다.
+- Vercel로 배포합니다. 절차는 `docs/deploy.md`를 따릅니다.
 - 카카오 로그인 리다이렉트 주소를 배포 도메인으로 등록합니다.
 
 ## Testing / Validation Decisions

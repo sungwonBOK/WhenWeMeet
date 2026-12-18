@@ -1,6 +1,5 @@
 "use client";
 
-import { getAccessToken } from "@/lib/authStore";
 import {
   ensureParticipantToken,
   loadParticipantToken,
@@ -35,9 +34,6 @@ async function request<T>(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  const accessToken = await getAccessToken();
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
   const participantToken = options.pollId
     ? loadParticipantToken(options.pollId)
     : undefined;
