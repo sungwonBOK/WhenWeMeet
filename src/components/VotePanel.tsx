@@ -19,6 +19,7 @@ import {
   PollRequestError,
   submitAvailability,
 } from "@/lib/pollStore";
+import { loadValue, storeValue } from "@/lib/sessionDraft";
 import { usePollView } from "@/lib/usePollView";
 import type { SlotChoice } from "@/types/poll";
 
@@ -46,10 +47,17 @@ export function VotePanel({ pollId }: { pollId: string }) {
   const myId = view?.viewer.participantId;
   const me = poll?.participants.find((item) => item.id === myId);
 
-  // 칠하던 중에는 새로 불러온 내용으로 덮어쓰지 않는다.
+  const draftKey = `wwm:paint:${pollId}:${myId}`;
+
+  // 칠하던 중에는 새로 불러온 내용으로 덮어쓰지 않는다. 제출하지 않고
+  // 나갔다 온 내용이 있으면 이어서 칠하게 한다.
   useEffect(() => {
-    if (poll && myId && !isDirty) setPaint(toPaintMap(poll, myId));
-  }, [poll, myId, isDirty]);
+    if (!poll || !myId || isDirty) return;
+
+    const unsent = loadValue<PaintMap>("session", draftKey);
+    setPaint(unsent ?? toPaintMap(poll, myId));
+    if (unsent) setIsDirty(true);
+  }, [poll, myId, isDirty, draftKey]);
 
   // 이름을 고르고 나면 새로 나온 표의 제목으로 초점을 옮긴다.
   useEffect(() => {
@@ -126,11 +134,13 @@ export function VotePanel({ pollId }: { pollId: string }) {
     setIsSaving(true);
     try {
       const next = await submitAvailability(pollId, fromPaintMap(paint));
+      storeValue("session", draftKey, undefined);
       setIsDirty(false);
       setIsSaved(true);
       setView(next);
     } catch (caught) {
       if (caught instanceof PollRequestError && caught.status === 403) {
+        storeValue("session", draftKey, undefined);
         setIsDirty(false);
         setError(
           "모임장이 이 자리를 비웠습니다. 이름을 다시 고른 뒤 칠해 주세요.",
@@ -147,7 +157,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
   function confirmLeave(event: MouseEvent) {
     if (
       isDirty &&
-      !window.confirm("아직 제출하지 않은 내용이 있습니다. 나가면 사라집니다. 나갈까요?")
+      !window.confirm("아직 제출하지 않았습니다. 제출하지 않고 나갈까요?")
     ) {
       event.preventDefault();
     }
@@ -282,7 +292,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
                 : `${me.name}님, 되는 ${hasTime ? "시간을" : "날짜를"} 칠해 주세요`}
             </h2>
             <p className="muted">
-              {me.submittedAt ? "바뀐 일정이 있으면 다시 칠하고 저장하세요. " : ""}
+              {me.submittedAt ? "바뀐 일정이 있으면 다시 칠하고 제출하세요. " : ""}
               {hasTime
                 ? "칸을 누르거나 쭉 끌어서 칠합니다. 날짜를 누르면 하루가 한 번에 칠해집니다."
                 : "되는 날짜를 누르세요."}
@@ -298,6 +308,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
               value={paint}
               onChange={(next) => {
                 setPaint(next);
+                storeValue("session", draftKey, next);
                 setIsDirty(true);
                 setIsSaved(false);
               }}
@@ -312,8 +323,14 @@ export function VotePanel({ pollId }: { pollId: string }) {
               {isSaved || (me.submittedAt && !isDirty) ? (
                 <>
                   <p className="saved" role="status">
-                    {isSaved ? "제출했습니다. 고맙습니다!" : "제출한 상태입니다."} 이
-                    휴대폰에서 언제든 고칠 수 있습니다.
+                    {!isSaved
+                      ? "제출한 상태입니다."
+                      : Object.keys(paint).length > 0
+                        ? "제출했습니다. 고맙습니다!"
+                        : "모두 불가로 제출했습니다. 고맙습니다!"}
+                  </p>
+                  <p className="hint">
+                    이 휴대폰에서 언제든 고칠 수 있습니다.
                   </p>
                   <Link className="button full" href={`/polls/${poll.id}/results`}>
                     모두의 결과 보기

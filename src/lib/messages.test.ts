@@ -56,6 +56,17 @@ describe("buildReminderMessage", () => {
     ).toContain("아직 응답 안 한 분: 2명");
   });
 
+  it("날짜만 조율이면 날짜 투표라고 적는다", () => {
+    expect(
+      buildReminderMessage({
+        title: "송년회",
+        missing: [slot("민수")],
+        url: URL,
+        hasTime: false,
+      }),
+    ).toContain("가능한 날짜 투표");
+  });
+
   it("미응답자가 없으면 빈 문자열이다", () => {
     expect(buildReminderMessage({ title: "송년회", missing: [], url: URL })).toBe(
       "",
@@ -73,15 +84,17 @@ describe("buildConfirmNotice", () => {
         hasTime: true,
         attendeeNames: ["민수", "지영"],
         maybeNames: ["하은"],
+        missing: [slot("준호"), slot("빈 자리 1", "empty_slot")],
         url: URL,
       }),
     ).toBe(
       [
         "[송년회 확정]",
         "날짜: 12월 19일 (토) 19:30~22:00",
-        "장소: 장소 미정",
+        "장소: 미정",
         "참석: 민수, 지영",
         "미정: 하은",
+        "미응답: 준호 외 1명",
         `일정 확인: ${URL}`,
       ].join("\n"),
     );
@@ -95,11 +108,13 @@ describe("buildConfirmNotice", () => {
       hasTime: false,
       attendeeNames: [],
       maybeNames: [],
+      missing: [],
       url: URL,
     });
 
     expect(notice).toContain("날짜: 12월 19일 (토)\n");
     expect(notice).toContain("참석: 참석자 확인 중");
-    expect(notice).not.toContain("미정:");
+    expect(notice).not.toContain("\n미정:");
+    expect(notice).not.toContain("미응답:");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EditableMessage } from "@/components/EditableMessage";
 import { HeatmapGrid, nameList } from "@/components/HeatmapGrid";
 import { ShareLink } from "@/components/ShareLink";
@@ -27,6 +27,7 @@ import {
   formatBlockTitle,
   formatExpectedAttendance,
 } from "@/lib/resultText";
+import { loadValue, storeValue } from "@/lib/sessionDraft";
 import { usePollView } from "@/lib/usePollView";
 import type { Participant } from "@/types/poll";
 
@@ -48,6 +49,12 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
   const [place, setPlace] = useState("");
   const triggerRef = useRef<HTMLElement | null>(null);
   const confirmRef = useRef<HTMLElement>(null);
+  const placeKey = `wwm:place:${pollId}`;
+
+  useEffect(() => {
+    setPlace(loadValue<string>("local", placeKey) ?? "");
+  }, [placeKey]);
+
   const poll = view?.poll;
   const recommendation = useMemo(
     () => (poll ? recommendBlocks(poll, minHours) : undefined),
@@ -170,7 +177,10 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                     maxLength={60}
                     placeholder="예: 강남역 2번 출구"
                     value={place}
-                    onChange={(event) => setPlace(event.target.value)}
+                    onChange={(event) => {
+                      setPlace(event.target.value);
+                      storeValue("local", placeKey, event.target.value);
+                    }}
                   />
                 </div>
                 <EditableMessage
@@ -182,6 +192,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                     location: place,
                     attendeeNames: attendees.available.map((item) => item.name),
                     maybeNames: attendees.maybe.map((item) => item.name),
+                    missing,
                     url,
                   })}
                   copyLabel="공지문 복사"
@@ -268,7 +279,9 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                   <span className="muted">
                     답한 {respondents.length}명 중 {formatExpectedAttendance(block)}{" "}
                     참석 예상
-                    {missing.length ? ` · 미응답 ${missing.length}명` : ""}
+                    {missing.length ? (
+                        <span className="nowrap"> · 미응답 {missing.length}명</span>
+                      ) : null}
                   </span>
                   {isHost ? (
                     <button
@@ -291,7 +304,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                 type="button"
                 onClick={() => openConfirm()}
               >
-                다른 {hasTime ? "시간으로" : "날짜로"} 직접 정하기
+                {hasTime ? "시간" : "날짜"} 직접 정하기
               </button>
             ) : null}
           </section>
@@ -361,7 +374,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                 </div>
               ) : (
                 <p className="error-box" role="alert">
-                  종료 시각이 시작 시각보다 빠릅니다.
+                  종료 시각은 시작 시각보다 늦어야 합니다.
                 </p>
               )}
               {missing.length > 0 ? (
@@ -411,6 +424,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                   title: poll.title,
                   missing,
                   url,
+                  hasTime,
                 })}
                 label="단톡방에 올릴 문구 (고쳐서 보낼 수 있습니다)"
               />

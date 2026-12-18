@@ -47,12 +47,26 @@ export function EditableMessage({
         }
       />
       {isOutdated ? (
-        <p className="error-box" role="alert">
-          고치는 사이 일정이나 응답이 바뀌었습니다. 내용을 확인하고 보내 주세요.
-        </p>
+        <>
+          <p className="error-box" role="alert">
+            문구를 고친 뒤에 일정, 장소, 응답 중 바뀐 것이 있습니다. 위 문구는 예전
+            내용입니다.
+          </p>
+          <button
+            className="button"
+            type="button"
+            onClick={() => setEdit(undefined)}
+          >
+            바뀐 내용으로 새로 쓰기
+          </button>
+        </>
       ) : null}
-      <button className="button" type="button" onClick={handleCopy}>
-        {copyLabel}
+      <button
+        className={`button ${isOutdated ? "secondary" : ""}`}
+        type="button"
+        onClick={handleCopy}
+      >
+        {isOutdated ? "예전 문구 그대로 복사" : copyLabel}
       </button>
       <p className={`hint ${status === "failed" ? "error" : ""}`} role="status">
         {status === "copied" ? "복사했습니다. 단톡방에 붙여 넣으세요." : null}
@@ -60,7 +74,7 @@ export function EditableMessage({
           ? "복사하지 못했습니다. 문구를 길게 눌러 직접 복사해 주세요."
           : null}
       </p>
-      {edit ? (
+      {edit && !isOutdated ? (
         <button
           className="link-button"
           type="button"

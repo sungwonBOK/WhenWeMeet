@@ -217,6 +217,10 @@ h2 {
   font-weight: 400;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .hint:empty {
   display: none;
 }
@@ -295,11 +299,13 @@ textarea {
 }
 
 .length-row button {
+  white-space: nowrap;
   background: #fff;
   border: 1px solid #84908a;
   border-radius: 8px;
+  font-size: 15px;
   min-height: 44px;
-  padding: 4px;
+  padding: 4px 0;
 }
 
 .length-row button[aria-pressed="true"] {
@@ -490,6 +496,24 @@ textarea {
   top: 0;
   white-space: nowrap;
   z-index: 1;
+}
+
+.grid-corner {
+  background: var(--surface);
+  margin-bottom: 5px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.grid-corner:has(+ button) {
+  top: 60px;
+}
+
+/* 붙어 있는 날짜 줄 틈으로 아래 칸이 비치지 않게 한다. */
+.grid-day,
+.grid-corner {
+  box-shadow: 0 0 0 5px var(--surface);
 }
 
 .grid-day strong {
