@@ -229,6 +229,11 @@ h2 {
   outline: none;
 }
 
+.refresh {
+  justify-self: end;
+  margin: -12px 0;
+}
+
 /* 입력 */
 
 .form-grid {
@@ -258,6 +263,8 @@ textarea {
 }
 
 textarea {
+  /* 지원하는 브라우저에서는 내용만큼 늘어나 안쪽 스크롤이 생기지 않는다. */
+  field-sizing: content;
   line-height: 1.6;
   resize: vertical;
 }
@@ -488,7 +495,7 @@ textarea {
   display: grid;
   font-size: 13px;
   line-height: 1.25;
-  margin-bottom: 5px;
+  margin-bottom: 12px;
   min-height: 56px;
   padding: 2px 0 4px;
   position: sticky;
@@ -500,7 +507,7 @@ textarea {
 
 .grid-corner {
   background: var(--surface);
-  margin-bottom: 5px;
+  margin-bottom: 12px;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -513,7 +520,9 @@ textarea {
 /* 붙어 있는 날짜 줄 틈으로 아래 칸이 비치지 않게 한다. */
 .grid-day,
 .grid-corner {
-  box-shadow: 0 0 0 5px var(--surface);
+  box-shadow:
+    0 -5px 0 var(--surface),
+    0 5px 0 var(--surface);
 }
 
 .grid-day strong {

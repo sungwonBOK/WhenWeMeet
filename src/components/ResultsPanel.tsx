@@ -44,6 +44,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
   const [minHours, setMinHours] = useState(1);
   const [draft, setDraft] = useState<ConfirmDraft>();
   const [isBusy, setIsBusy] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string>();
   const [showOptions, setShowOptions] = useState(false);
   const [place, setPlace] = useState("");
@@ -92,6 +93,8 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
     if (!poll) return;
     triggerRef.current = document.activeElement as HTMLElement | null;
     setError(undefined);
+    // 화면을 켜 둔 사이 들어온 응답까지 보고 정하게 한다.
+    void reload();
     setDraft(
       block
         ? {
@@ -222,6 +225,18 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
                 {poll.participants.length}명 중 {respondents.length}명 응답
               </span>
             </div>
+            <button
+              className="link-button refresh"
+              disabled={isRefreshing}
+              type="button"
+              onClick={async () => {
+                setIsRefreshing(true);
+                await reload();
+                setIsRefreshing(false);
+              }}
+            >
+              {isRefreshing ? "불러오는 중" : "새 응답 불러오기"}
+            </button>
 
             {hasTime && respondents.length > 0 && hours.length > 1 ? (
               <div className="length-row" role="group" aria-label="모임 길이">

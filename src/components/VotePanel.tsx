@@ -187,6 +187,12 @@ export function VotePanel({ pollId }: { pollId: string }) {
                 ? formatKstRange(poll.confirmedStartsAt, poll.confirmedEndsAt)
                 : formatKoreanDate(poll.confirmedStartsAt.slice(0, 10))}
             </p>
+            {!me?.submittedAt ? (
+              <p className="muted">
+                아직 답하지 않았다면, 이 {hasTime ? "시간에" : "날짜에"} 올 수
+                있는지만 칠해도 됩니다.
+              </p>
+            ) : null}
           </section>
         ) : null}
 
