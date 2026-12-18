@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { InstallHint } from "@/components/InstallHint";
 import { goToKakaoLogin, isLoggedIn, signOut } from "@/lib/authStore";
 import { formatKstDateTime, formatKoreanDate, formatShortDate } from "@/lib/dates";
 import { listMyPolls } from "@/lib/pollStore";
@@ -55,37 +56,40 @@ export function PollDashboard() {
   }
 
   return (
-    <section className="panel">
-      <div className="section-title">
-        <h2>내 약속</h2>
-        <button
-          className="link-button"
-          type="button"
-          onClick={() => signOut().finally(() => window.location.reload())}
-        >
-          로그아웃
-        </button>
-      </div>
-      {state === "failed" ? (
-        <p className="hint error">
-          약속 목록을 불러오지 못했습니다. 새로고침해 주세요.
-        </p>
-      ) : null}
-      {polls?.length === 0 ? (
-        <p className="muted">아직 만든 약속이 없습니다.</p>
-      ) : null}
-      <div className="option-list">
-        {polls?.map((poll) => (
-          <Link
-            className="option-row"
-            href={`/polls/${poll.id}/results`}
-            key={poll.id}
+    <>
+      <section className="panel">
+        <div className="section-title">
+          <h2>내 약속</h2>
+          <button
+            className="link-button"
+            type="button"
+            onClick={() => signOut().finally(() => window.location.reload())}
           >
-            <strong>{poll.title}</strong>
-            <span>{describe(poll)}</span>
-          </Link>
-        ))}
-      </div>
-    </section>
+            로그아웃
+          </button>
+        </div>
+        {state === "failed" ? (
+          <p className="hint error">
+            약속 목록을 불러오지 못했습니다. 새로고침해 주세요.
+          </p>
+        ) : null}
+        {polls?.length === 0 ? (
+          <p className="muted">아직 만든 약속이 없습니다.</p>
+        ) : null}
+        <div className="option-list">
+          {polls?.map((poll) => (
+            <Link
+              className="option-row"
+              href={`/polls/${poll.id}/results`}
+              key={poll.id}
+            >
+              <strong>{poll.title}</strong>
+              <span>{describe(poll)}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+      {polls?.length ? <InstallHint /> : null}
+    </>
   );
 }

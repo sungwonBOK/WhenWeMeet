@@ -83,7 +83,7 @@ h2 {
 .shell {
   margin: 0 auto;
   max-width: 640px;
-  padding: 16px 16px 48px;
+  padding: max(16px, env(safe-area-inset-top)) 16px 48px;
 }
 
 .intro {
@@ -232,6 +232,13 @@ h2 {
 .refresh {
   justify-self: end;
   margin: -12px 0;
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  list-style: decimal;
+  padding-left: 22px;
 }
 
 /* 입력 */
