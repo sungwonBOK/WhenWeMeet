@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EditableMessage } from "@/components/EditableMessage";
 import { HeatmapGrid, nameList } from "@/components/HeatmapGrid";
 import { ShareLink } from "@/components/ShareLink";
+import { SiteHeader } from "@/components/SiteHeader";
 import { StatusScreen } from "@/components/StatusScreen";
 import { goToKakaoLogin } from "@/lib/authStore";
 import { getPollHours } from "@/lib/availability";
@@ -155,6 +156,7 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
 
   return (
     <main className="shell">
+      <SiteHeader />
       <header className="topbar">
         <h1>{poll.title}</h1>
         <Link className="button secondary" href={`/polls/${poll.id}`}>

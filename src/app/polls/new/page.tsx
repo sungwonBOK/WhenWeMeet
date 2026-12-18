@@ -1,12 +1,10 @@
-import Link from "next/link";
 import { PollCreator } from "@/components/PollCreator";
+import { SiteHeader } from "@/components/SiteHeader";
 
 export default function NewPollPage() {
   return (
     <main className="shell">
-      <header className="topbar">
-        <Link href="/">언제 만날래?</Link>
-      </header>
+      <SiteHeader />
       <PollCreator />
     </main>
   );

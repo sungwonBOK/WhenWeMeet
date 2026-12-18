@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import { toSafePath } from "@/lib/safePath";
 
 type AuthErrorPageProps = {
@@ -12,6 +13,7 @@ export default async function AuthErrorPage({
 
   return (
     <main className="shell">
+      <SiteHeader />
       <section className="panel">
         <h1>로그인하지 못했습니다</h1>
         <p className="muted">

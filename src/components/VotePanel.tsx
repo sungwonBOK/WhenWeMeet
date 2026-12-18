@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { AvailabilityGrid } from "@/components/AvailabilityGrid";
 import { ShareLink } from "@/components/ShareLink";
+import { SiteHeader } from "@/components/SiteHeader";
 import { StatusScreen } from "@/components/StatusScreen";
 import {
   fromPaintMap,
@@ -165,6 +166,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
 
   return (
     <main className="shell">
+      <SiteHeader onNavigate={confirmLeave} />
       <header className="topbar">
         <h1>{poll.title}</h1>
         <Link

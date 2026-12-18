@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 
 interface StatusScreenProps {
   state: "loading" | "missing" | "failed";
@@ -9,6 +10,7 @@ interface StatusScreenProps {
 export function StatusScreen({ state, onRetry }: StatusScreenProps) {
   return (
     <main className="shell">
+      <SiteHeader />
       <section className="panel" aria-live="polite">
         {state === "loading" ? <h1>약속을 불러오는 중입니다</h1> : null}
         {state === "missing" ? (

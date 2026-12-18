@@ -99,6 +99,113 @@ h2 {
   margin-top: 6px;
 }
 
+.site-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin: -8px 0 8px;
+}
+
+.site-name {
+  align-items: center;
+  display: inline-flex;
+  font-weight: 700;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.chip {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid #84908a;
+  border-radius: 22px;
+  color: var(--primary-strong);
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.install-hint {
+  align-items: center;
+  grid-template-columns: 1fr auto auto;
+}
+
+@media (max-width: 359px) {
+  .install-hint {
+    grid-template-columns: 1fr auto;
+  }
+
+  .install-hint p {
+    grid-column: 1 / -1;
+  }
+}
+
+.install-steps {
+  counter-reset: step;
+  display: grid;
+  gap: 16px;
+}
+
+.install-steps li > span:last-child::before {
+  color: var(--primary-strong);
+  content: counter(step) ". ";
+  font-weight: 700;
+}
+
+.icon-pair {
+  display: grid;
+  gap: 6px;
+}
+
+.icon-pair .step-icon {
+  height: 44px;
+  padding: 9px;
+}
+
+.install-steps li {
+  counter-increment: step;
+  align-items: center;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 56px 1fr;
+}
+
+.step-icon {
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--primary-strong);
+  display: grid;
+  height: 56px;
+  place-items: center;
+  width: 56px;
+}
+
+svg.step-icon {
+  fill: none;
+  padding: 14px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+svg.step-icon.dots {
+  fill: currentColor;
+  stroke: none;
+}
+
+.address {
+  background: var(--surface-strong);
+  border-radius: 8px;
+  font-weight: 700;
+  padding: 12px;
+  text-align: center;
+  user-select: all;
+}
+
 .topbar {
   align-items: center;
   display: flex;
