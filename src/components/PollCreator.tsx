@@ -2,205 +2,280 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createPoll } from "@/lib/pollStore";
+import { DatePicker } from "@/components/DatePicker";
+import { getCurrentUser, signInWithKakao } from "@/lib/authStore";
+import { MAX_MONTHS_AHEAD, MAX_POLL_DATES } from "@/lib/constants";
+import { addMonths, todayInKst } from "@/lib/dates";
 import {
-  getCurrentUser,
-  signInWithKakao,
-  type CurrentUser,
-} from "@/lib/authStore";
-import type { EventType } from "@/types/domain";
+  parseParticipantNames,
+  POLL_INPUT_ERROR_TEXT,
+  validateCreatePollInput,
+  type PollInputError,
+} from "@/lib/pollInput";
+import { createPoll, PollRequestError } from "@/lib/pollStore";
 
-const DEFAULT_OPTIONS = [
-  {
-    label: "토요일 저녁",
-    startsAt: "2026-06-27T19:00",
-  },
-  {
-    label: "일요일 점심",
-    startsAt: "2026-06-28T12:00",
-  },
-];
+const DRAFT_KEY = "wwm:poll-draft";
+/** 로그인하고 돌아오면 이어서 만들라는 표시. */
+const RESUME_KEY = "wwm:create-after-login";
 
-function toIsoLocal(value: string): string {
-  if (!value) return "";
-  return new Date(value).toISOString();
+interface Draft {
+  title: string;
+  namesText: string;
+  expectedCount: string;
+  dates: string[];
+  useTime: boolean;
+  startHour: number;
+  endHour: number;
+}
+
+const EMPTY_DRAFT: Draft = {
+  title: "",
+  namesText: "",
+  expectedCount: "",
+  dates: [],
+  useTime: true,
+  startHour: 18,
+  endHour: 23,
+};
+
+/** 로그인하러 다녀와도 쓰던 내용이 남도록 보관한다. */
+function loadDraft(today: string): Draft {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "{}");
+    const draft: Draft = { ...EMPTY_DRAFT, ...saved };
+    return { ...draft, dates: draft.dates.filter((date) => date >= today) };
+  } catch {
+    return EMPTY_DRAFT;
+  }
+}
+
+function storeDraft(draft: Draft | undefined) {
+  try {
+    if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // 저장이 막힌 브라우저에서는 보관하지 않는다.
+  }
+}
+
+function takeResumeFlag(): boolean {
+  try {
+    const flag = sessionStorage.getItem(RESUME_KEY);
+    sessionStorage.removeItem(RESUME_KEY);
+    return flag === "1";
+  } catch {
+    return false;
+  }
 }
 
 export function PollCreator() {
   const router = useRouter();
+  const [today] = useState(() => todayInKst());
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>();
+  const [errors, setErrors] = useState<PollInputError[]>([]);
+  const [failure, setFailure] = useState<string>();
   const [isCreating, setIsCreating] = useState(false);
-  const [title, setTitle] = useState("고등학교 친구 술약속");
-  const [eventType, setEventType] = useState<EventType>("friend");
-  const [expectedCount, setExpectedCount] = useState("6");
-  const [participantNames, setParticipantNames] =
-    useState("성원, 민수, 예린, 지훈");
-  const [options, setOptions] = useState(DEFAULT_OPTIONS);
-  const [currentUser, setCurrentUser] = useState<CurrentUser>();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [shouldResume, setShouldResume] = useState(false);
+  const names = useMemo(
+    () => parseParticipantNames(draft.namesText),
+    [draft.namesText],
+  );
 
   useEffect(() => {
-    async function loadUser() {
-      setCurrentUser(await getCurrentUser());
-      setIsAuthLoading(false);
-    }
+    setDraft(loadDraft(today));
+    getCurrentUser()
+      .then((user) => {
+        setIsLoggedIn(Boolean(user));
+        // 로그인을 취소하고 돌아온 경우에도 표시는 지운다.
+        if (takeResumeFlag() && user) setShouldResume(true);
+      })
+      .catch(() => setIsLoggedIn(false));
+  }, [today]);
 
-    void loadUser();
-  }, []);
+  useEffect(() => {
+    if (!shouldResume) return;
+    setShouldResume(false);
+    void handleCreate();
+  });
 
-  const canCreate = useMemo(() => {
-    const validOptions = options.filter((option) => option.startsAt);
-    return title.trim().length > 0 && Number(expectedCount) > 0 && validOptions.length >= 2;
-  }, [expectedCount, options, title]);
-
-  function updateOption(
-    index: number,
-    key: "label" | "startsAt",
-    value: string,
-  ) {
-    setOptions((current) =>
-      current.map((option, optionIndex) =>
-        optionIndex === index ? { ...option, [key]: value } : option,
-      ),
-    );
-  }
-
-  function addOption() {
-    setOptions((current) => [
-      ...current,
-      {
-        label: `후보 ${current.length + 1}`,
-        startsAt: "",
-      },
-    ]);
+  function update(change: Partial<Draft>) {
+    const next = { ...draft, ...change };
+    setDraft(next);
+    storeDraft(next);
+    setErrors([]);
   }
 
   async function handleCreate() {
-    if (!canCreate || isCreating) return;
-    if (!currentUser) {
-      await signInWithKakao("/polls/new");
-      return;
-    }
+    if (isCreating) return;
+
+    const { title, expectedCount, dates, useTime, startHour, endHour } = draft;
+    const validation = validateCreatePollInput(
+      {
+        title,
+        expectedCount:
+          expectedCount.trim() === ""
+            ? Math.max(names.length, 1)
+            : Number(expectedCount),
+        participantNames: names,
+        dates,
+        timeRange: useTime ? { startHour, endHour } : undefined,
+      },
+      today,
+    );
+    setFailure(undefined);
+    setErrors(validation.ok ? [] : validation.errors);
+    if (!validation.ok) return;
 
     setIsCreating(true);
-
     try {
-      const poll = await createPoll({
-        title,
-        eventType,
-        expectedCount: Number(expectedCount),
-        participantNames: participantNames.split(","),
-        options: options
-          .filter((option) => option.startsAt)
-          .map((option) => ({
-            label: option.label,
-            startsAt: toIsoLocal(option.startsAt),
-          })),
-      });
-
+      if (!isLoggedIn) {
+        sessionStorage.setItem(RESUME_KEY, "1");
+        await signInWithKakao("/polls/new");
+        return;
+      }
+      const poll = await createPoll(validation.value);
+      storeDraft(undefined);
       router.push(`/polls/${poll.id}`);
-    } finally {
+    } catch (error) {
       setIsCreating(false);
+      if (error instanceof PollRequestError && error.status === 401) {
+        setIsLoggedIn(false);
+        setFailure("로그인이 풀렸습니다. 다시 로그인하면 쓰던 내용이 그대로 있습니다.");
+      } else if (error instanceof PollRequestError && error.details.length > 0) {
+        setErrors(error.details as PollInputError[]);
+      } else {
+        setFailure("만들지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }
     }
   }
 
+  const hourOptions = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => (
+      <option key={from + i} value={from + i}>
+        {from + i}시
+      </option>
+    ));
+
   return (
     <section className="panel">
-      <div className="section-title">
-        <h1>새 약속 만들기</h1>
-        <span className="muted">데모 카카오 계정</span>
-      </div>
+      <h1>새 약속 만들기</h1>
 
-      <form className="form-grid">
+      <form
+        className="form-grid"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleCreate();
+        }}
+      >
         <div className="field">
           <label htmlFor="title">약속 이름</label>
           <input
             id="title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            maxLength={40}
+            placeholder="예: 동아리 송년회"
+            value={draft.title}
+            onChange={(event) => update({ title: event.target.value })}
           />
         </div>
+
         <div className="field">
-          <label htmlFor="type">모임 유형</label>
-          <select
-            id="type"
-            value={eventType}
-            onChange={(event) => setEventType(event.target.value as EventType)}
-          >
-            <option value="friend">친구</option>
-            <option value="team">팀플</option>
-            <option value="club">동아리</option>
-            <option value="couple">커플</option>
-            <option value="family">가족</option>
-            <option value="other">기타</option>
-          </select>
+          <span className="field-label">날짜 후보</span>
+          <DatePicker
+            limit={MAX_POLL_DATES}
+            max={addMonths(today, MAX_MONTHS_AHEAD)}
+            min={today}
+            value={draft.dates}
+            onChange={(dates) => update({ dates })}
+          />
         </div>
+
         <div className="field">
-          <label htmlFor="count">전체 인원 수</label>
+          <label className="check">
+            <input
+              checked={draft.useTime}
+              type="checkbox"
+              onChange={(event) => update({ useTime: event.target.checked })}
+            />
+            시간까지 조율하기
+          </label>
+          {draft.useTime ? (
+            <div className="time-range">
+              <select
+                aria-label="시작 시간"
+                value={draft.startHour}
+                onChange={(event) =>
+                  update({ startHour: Number(event.target.value) })
+                }
+              >
+                {hourOptions(0, 23)}
+              </select>
+              <span>부터</span>
+              <select
+                aria-label="종료 시간"
+                value={draft.endHour}
+                onChange={(event) =>
+                  update({ endHour: Number(event.target.value) })
+                }
+              >
+                {hourOptions(1, 24)}
+              </select>
+              <span>까지</span>
+            </div>
+          ) : (
+            <p className="hint">되는 날짜만 물어봅니다.</p>
+          )}
+        </div>
+
+        <div className="field">
+          <label htmlFor="names">참여자 이름</label>
+          <textarea
+            id="names"
+            placeholder={"민수, 지영, 현우\n나도 참석하면 내 이름도 넣어 주세요"}
+            rows={3}
+            value={draft.namesText}
+            onChange={(event) => update({ namesText: event.target.value })}
+          />
+          <p className="hint">
+            {names.length > 0
+              ? `${names.length}명: ${names.join(", ")}`
+              : "쉼표나 줄바꿈으로 구분합니다. 이름을 넣어 두면 누가 아직 답하지 않았는지 알 수 있습니다."}
+          </p>
+        </div>
+
+        <div className="field">
+          <label htmlFor="count">전체 인원 (선택)</label>
           <input
             id="count"
             inputMode="numeric"
-            value={expectedCount}
-            onChange={(event) => setExpectedCount(event.target.value)}
+            placeholder={names.length > 0 ? `${names.length}` : "예: 8"}
+            value={draft.expectedCount}
+            onChange={(event) => update({ expectedCount: event.target.value })}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="names">참여자 이름</label>
-          <input
-            id="names"
-            value={participantNames}
-            onChange={(event) => setParticipantNames(event.target.value)}
-          />
+          <p className="hint">이름을 다 모르면 전체 인원만 적어도 됩니다.</p>
         </div>
 
-        <div className="option-list">
-          {options.map((option, index) => (
-            <div className="candidate-row" key={index}>
-              <input
-                aria-label={`후보 ${index + 1} 이름`}
-                value={option.label}
-                onChange={(event) =>
-                  updateOption(index, "label", event.target.value)
-                }
-              />
-              <input
-                aria-label={`후보 ${index + 1} 시간`}
-                type="datetime-local"
-                value={option.startsAt}
-                onChange={(event) =>
-                  updateOption(index, "startsAt", event.target.value)
-                }
-              />
-            </div>
-          ))}
-        </div>
-
-        {!isAuthLoading && !currentUser ? (
-          <div className="claimed-banner">
-            <strong>카카오 로그인이 필요합니다</strong>
-            <span>약속 생성은 로그인 후 가능합니다.</span>
-            <button
-              className="button secondary"
-              type="button"
-              onClick={() => signInWithKakao("/polls/new")}
-            >
-              카카오로 로그인
-            </button>
+        {errors.length > 0 || failure ? (
+          <div className="error-box" role="alert">
+            {errors.map((error) => (
+              <p key={error}>{POLL_INPUT_ERROR_TEXT[error]}</p>
+            ))}
+            {failure ? <p>{failure}</p> : null}
           </div>
         ) : null}
 
-        <div className="action-row">
-          <button className="button secondary" type="button" onClick={addOption}>
-            후보 추가
-          </button>
-          <button
-            className="button"
-            disabled={!canCreate || isCreating}
-            type="button"
-            onClick={handleCreate}
-          >
-            {isCreating ? "만드는 중" : "링크 만들기"}
-          </button>
-        </div>
+        <button className="button full" disabled={isCreating} type="submit">
+          {isCreating
+            ? "잠시만요"
+            : isLoggedIn === false
+              ? "카카오 로그인하고 만들기"
+              : "약속 만들기"}
+        </button>
+        {isLoggedIn === false ? (
+          <p className="hint">
+            로그인은 만드는 사람만 합니다. 쓰던 내용은 그대로 남습니다.
+          </p>
+        ) : null}
       </form>
     </section>
   );

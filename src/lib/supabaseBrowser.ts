@@ -25,6 +25,8 @@ export function createSupabaseBrowserClient() {
     browserClient = createClient(
       supabaseUrl,
       supabasePublishableKey,
+      // 코드 교환은 /auth/callback 화면이 직접 한다.
+      { auth: { flowType: "pkce", detectSessionInUrl: false } },
     );
   }
 

@@ -28,11 +28,13 @@ Supabase project: `WhenWeMeet`
 4. Client Secret: Kakao Login Client Secret.
 5. If `account_email` is not used, enable "Allow users without an email".
 6. Add `http://localhost:3000/auth/callback` to the Auth redirect URL allow list for local development.
+7. For production, set the Site URL to the deployed address and add `https://<deployed-host>/auth/callback` to the redirect URL allow list. The Kakao console redirect URI stays the Supabase callback URL.
 
 ## App Flow
 
 - Login starts from `signInWithKakao()` in `src/lib/authStore.ts`.
 - Kakao/Supabase redirects back to `/auth/callback`.
 - `/auth/callback` exchanges the OAuth code for a Supabase session.
-- Poll creation and vote submission now use `supabase.auth.getUser()` instead of the old demo user id.
+- The browser client uses the PKCE flow, so the callback receives a `code`.
+- Only hosts log in. Participants are identified by a device token instead.
 

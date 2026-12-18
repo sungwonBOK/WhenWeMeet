@@ -182,14 +182,17 @@ describe("summarizeCells", () => {
       }),
     );
 
-    expect(summary["2026-12-19|18"]).toBe(0.5);
-    expect(summary["2026-12-19|19"]).toBe(0.75);
-    expect(summary["2026-12-19|20"]).toBe(0);
+    expect(summary["2026-12-19|18"].ratio).toBe(0.5);
+    expect(summary["2026-12-19|19"].ratio).toBe(0.75);
+    expect(summary["2026-12-19|20"].ratio).toBe(0);
+    expect(names(summary["2026-12-19|19"].available)).toEqual(["민수"]);
+    expect(names(summary["2026-12-19|19"].maybe)).toEqual(["지영"]);
+    expect(names(summary["2026-12-19|20"].unavailable)).toEqual(["민수", "지영"]);
   });
 
   it("응답자가 없으면 모든 칸이 0이다", () => {
     const summary = summarizeCells(makePoll({ 민수: null }));
-    expect(Object.values(summary).every((ratio) => ratio === 0)).toBe(true);
+    expect(Object.values(summary).every((cell) => cell.ratio === 0)).toBe(true);
     expect(Object.keys(summary)).toHaveLength(4);
   });
 });

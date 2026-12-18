@@ -51,3 +51,8 @@ export async function signOut(): Promise<void> {
   }
 }
 
+export async function getAccessToken(): Promise<string | undefined> {
+  const supabase = createSupabaseBrowserClient();
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token;
+}

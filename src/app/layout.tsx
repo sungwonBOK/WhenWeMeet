@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "언제 만날래?",
-  description: "카카오톡 기반 모임 일정 조율 앱",
+  description: "되는 시간을 칠하면 가장 많이 모일 수 있는 시간을 찾아 줍니다.",
 };
 
 export default function RootLayout({

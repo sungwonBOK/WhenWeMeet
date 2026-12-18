@@ -1,26 +1,20 @@
-import Link from "next/link";
 import { PollCreator } from "@/components/PollCreator";
 import { PollDashboard } from "@/components/PollDashboard";
 
 export default function HomePage() {
   return (
     <main className="shell">
-      <header className="topbar">
-        <div className="brand">
-          <strong>언제 만날래?</strong>
-          <span>약속 조율</span>
-        </div>
-        <Link className="button" href="/polls/new">
-          새 약속
-        </Link>
+      <header className="intro">
+        <h1>언제 만날래?</h1>
+        <p>
+          되는 시간을 칠하면 가장 많이 모일 수 있는 시간을 찾아 줍니다. 친구들은
+          로그인 없이 링크만 열면 됩니다.
+        </p>
       </header>
-
-      <section className="main-grid">
+      <div className="stack">
+        <PollDashboard />
         <PollCreator />
-        <aside className="stack">
-          <PollDashboard />
-        </aside>
-      </section>
+      </div>
     </main>
   );
 }

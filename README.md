@@ -1,57 +1,26 @@
 # 언제 만날래?
 
-카카오톡 대화방에서 흩어지는 약속 조율을 링크 투표, 결과 집계, 일정 확정, 공지문 복사까지 이어주는 모바일 웹앱입니다.
+모임장이 날짜와 시간 범위를 정해 링크를 단톡방에 올리면, 참여자가 로그인 없이 되는 시간을 표에 칠하고, 앱이 가장 많이 모일 수 있는 시간을 찾아 주는 모바일 웹앱입니다.
 
-## MVP 기준
+- 모임장: 카카오 로그인 → 약속 만들기 → 링크 공유 → 추천 시간·미응답자 확인 → 독촉 문구 복사 → 확정 → 공지문 복사
+- 참여자: 링크 열기 → 이름 고르기 → 가능/애매 칠하기 → 제출 (같은 기기에서 수정 가능)
 
-- 모임장은 카카오 간편 로그인/회원가입 후 약속을 생성합니다.
-- 참여자는 앱 설치 없이 웹 링크에 들어와 카카오 간편 로그인 후 투표합니다.
-- 모임장은 전체 인원 수를 필수로 입력합니다.
-- 모임장은 참여자 이름을 선택적으로 미리 입력할 수 있습니다.
-- 전체 인원 수보다 입력된 이름이 적으면 나머지는 빈 슬롯으로 둡니다.
-- 참여자는 미리 입력된 이름 또는 빈 슬롯을 본인으로 선택하거나, 새 참여자로 들어올 수 있습니다.
-- 전체 인원 수를 초과한 새 참여자도 허용합니다.
-- 모임장과 참여자 본인은 잘못 연결된 참여자 슬롯을 해제하거나 재배정할 수 있습니다.
-- 후보는 날짜와 시간을 함께 받습니다.
-- 종료 시간이 없으면 기본 1시간 일정으로 처리합니다.
-- 추천 점수는 `가능=1`, `애매=0.5`, `불가능=0`입니다.
-- 동률이면 앱이 임의 확정하지 않고 모임장이 직접 선택합니다.
-- MVP에서는 카카오톡 채팅방 직접 연동을 제외합니다.
+자세한 기준은 [docs/prd.md](docs/prd.md), 작업 내역은 [구현 계획](docs/superpowers/plans/2026-12-17-availability-grid.md)에 있습니다.
 
-## 시작 명령
+## 실행
 
 ```bash
 npm install
-npm run dev
+npm run dev:local   # 실제 DB·카카오 없이 체험 (http://localhost:3100, 끄면 데이터가 사라짐)
+npm run dev         # .env.local의 Supabase에 연결 (http://localhost:3000)
 ```
 
-개발 서버가 뜨면 `http://localhost:3000`에서 확인합니다.
+`npm run dev`를 쓰려면 `supabase/migrations`의 SQL이 해당 Supabase 프로젝트에 모두 적용되어 있어야 합니다. 환경 변수는 `.env.example`, 카카오 로그인 설정은 [docs/kakao-auth-setup.md](docs/kakao-auth-setup.md)를 참고하세요.
 
-## 폴더 구조
+## 검사
 
-```text
-docs/
-  architecture.md
-  data-model.md
-  mvp-decisions.md
-  mvp-spec.md
-  open-questions.md
-src/
-  app/
-    page.tsx
-    polls/
-  lib/
-    notice.ts
-    recommendation.ts
-    time.ts
-  types/
-    domain.ts
+```bash
+npm test            # 단위 테스트 + 로컬 Postgres로 마이그레이션·동시 저장 검증
+npm run typecheck
+npm run build
 ```
-
-## 다음 구현 순서
-
-1. 카카오 로그인 세션을 연결합니다.
-2. 약속 생성 폼과 후보 입력 UX를 실제 상태로 연결합니다.
-3. 참여자 슬롯 선택, 해제, 재배정 UX를 구현합니다.
-4. PostgreSQL 스키마와 API 라우트를 붙입니다.
-

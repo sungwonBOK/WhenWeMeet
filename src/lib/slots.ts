@@ -1,4 +1,5 @@
 import { cellKey, getPollHours } from "@/lib/availability";
+import { MAX_NAME_LENGTH } from "@/lib/constants";
 import type {
   AvailabilityCell,
   CellInput,
@@ -13,6 +14,7 @@ export type SlotError =
   | "slot_not_found"
   | "slot_taken"
   | "name_required"
+  | "name_taken"
   | "forbidden";
 
 export type SlotResult =
@@ -74,10 +76,12 @@ export function claimSlotInPoll(
   now: Date = new Date(),
 ): SlotResult {
   const claimedAt = now.toISOString();
-  const name = choice.name?.trim() ?? "";
+  const name = choice.name?.trim().slice(0, MAX_NAME_LENGTH) ?? "";
+  const isNameTaken = poll.participants.some((item) => item.name === name);
 
   if (choice.mode === "new") {
     if (!name) return { ok: false, error: "name_required" };
+    if (isNameTaken) return { ok: false, error: "name_taken" };
 
     const participant: StoredParticipant = {
       id: makeId("slot"),
@@ -102,6 +106,9 @@ export function claimSlotInPoll(
   if (choice.mode === "empty" && !name) {
     return { ok: false, error: "name_required" };
   }
+  if (choice.mode === "empty" && isNameTaken) {
+    return { ok: false, error: "name_taken" };
+  }
 
   return {
     ok: true,
@@ -112,7 +119,10 @@ export function claimSlotInPoll(
         item.id === slot.id
           ? {
               ...item,
-              name: choice.mode === "empty" ? name : item.name,
+              // 이름이 생긴 빈 자리는 더 이상 빈 자리가 아니다.
+              ...(choice.mode === "empty"
+                ? { name, source: "self_created" as const }
+                : {}),
               claimStatus: "claimed",
               claimTokenHash: tokenHash,
               claimedAt,

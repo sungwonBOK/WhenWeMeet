@@ -7,5 +7,8 @@ export const MAX_POLL_DATES = 7;
 /** 후보 날짜는 오늘부터 이 개월 수 이내. */
 export const MAX_MONTHS_AHEAD = 3;
 
+/** 참여자 이름의 최대 글자 수. */
+export const MAX_NAME_LENGTH = 20;
+
 /** "날짜만 조율" 약속이 내부적으로 쓰는 단 하나의 시간 칸. */
 export const ALL_DAY_HOUR = 0;

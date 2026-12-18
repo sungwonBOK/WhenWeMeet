@@ -35,6 +35,7 @@ const ERROR_STATUS: Record<SlotError, number> = {
   slot_not_found: 404,
   slot_taken: 409,
   name_required: 400,
+  name_taken: 409,
   forbidden: 403,
 };
 

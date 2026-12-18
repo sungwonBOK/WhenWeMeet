@@ -1,4 +1,8 @@
-import { MAX_MONTHS_AHEAD, MAX_POLL_DATES } from "@/lib/constants";
+import {
+  MAX_MONTHS_AHEAD,
+  MAX_NAME_LENGTH,
+  MAX_POLL_DATES,
+} from "@/lib/constants";
 import { addMonths, isValidDate } from "@/lib/dates";
 import type { CreatePollInput, TimeRange } from "@/types/poll";
 
@@ -32,7 +36,7 @@ export function parseParticipantNames(text: string): string[] {
   const names: string[] = [];
 
   for (const piece of text.split(/[\n,]/)) {
-    const name = piece.trim();
+    const name = piece.trim().slice(0, MAX_NAME_LENGTH);
     if (!name || seen.has(name)) continue;
     seen.add(name);
     names.push(name);

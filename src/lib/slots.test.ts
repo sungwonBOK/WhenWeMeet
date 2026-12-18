@@ -93,7 +93,10 @@ describe("claimSlotInPoll", () => {
       "hash-a",
       NOW,
     );
-    expect(result.ok && result.poll.participants[2].name).toBe("현우");
+    expect(result.ok && result.poll.participants[2]).toMatchObject({
+      name: "현우",
+      source: "self_created",
+    });
   });
 
   it("새 참여자는 전체 인원을 넘어도 들어온다", () => {
@@ -116,6 +119,33 @@ describe("claimSlotInPoll", () => {
       slotOrder: 5,
     });
     expect(result.participantId).toBe(added.id);
+  });
+
+  it("이미 있는 이름으로는 새로 들어올 수 없다", () => {
+    const poll = makePoll();
+    const error = { ok: false, error: "name_taken" };
+
+    expect(claimSlotInPoll(poll, { mode: "new", name: "민수" }, "h", NOW)).toEqual(
+      error,
+    );
+    expect(
+      claimSlotInPoll(
+        poll,
+        { mode: "empty", slotId: poll.participants[2].id, name: " 지영 " },
+        "h",
+        NOW,
+      ),
+    ).toEqual(error);
+  });
+
+  it("너무 긴 이름은 20자로 자른다", () => {
+    const result = claimSlotInPoll(
+      makePoll(),
+      { mode: "new", name: "가".repeat(50) },
+      "h",
+      NOW,
+    );
+    expect(result.ok && result.poll.participants[4].name).toBe("가".repeat(20));
   });
 
   it("없는 자리는 고를 수 없다", () => {

@@ -150,18 +150,25 @@ export function recommendBlocks(
   };
 }
 
-export function summarizeCells(poll: EventPoll): Record<string, number> {
+export interface CellSummary
+  extends Pick<RecommendedBlock, "available" | "maybe" | "unavailable"> {
+  /** 응답자 대비 점수. 0~1 */
+  ratio: number;
+}
+
+export function summarizeCells(poll: EventPoll): Record<string, CellSummary> {
   const respondents = poll.participants.filter((item) => item.submittedAt);
   const statusOf = buildStatusLookup(poll);
-  const summary: Record<string, number> = {};
+  const summary: Record<string, CellSummary> = {};
 
   for (const date of poll.dates) {
     for (const hour of getPollHours(poll)) {
       const statuses = respondents.map((item) => statusOf(item.id, date, hour));
-      summary[cellKey(date, hour)] =
-        respondents.length === 0
-          ? 0
-          : groupByStatus(respondents, statuses).score / respondents.length;
+      const { score, ...groups } = groupByStatus(respondents, statuses);
+      summary[cellKey(date, hour)] = {
+        ...groups,
+        ratio: respondents.length === 0 ? 0 : score / respondents.length,
+      };
     }
   }
 

@@ -1,124 +1,129 @@
 "use client";
 
+import { getAccessToken } from "@/lib/authStore";
+import {
+  loadParticipantToken,
+  saveParticipantToken,
+} from "@/lib/participantTokenStore";
 import type {
+  CellInput,
   CreatePollInput,
   EventPoll,
-  ParticipantChoice,
-  VoteStatus,
-} from "@/types/domain";
-import {
-  findParticipantByUser,
-  getParticipantVoteMap,
-} from "@/lib/pollLogic";
+  PollViewer,
+  SlotChoice,
+} from "@/types/poll";
 
-async function requestJson<T>(
-  input: RequestInfo,
-  init?: RequestInit,
+export interface PollView {
+  poll: EventPoll;
+  viewer: PollViewer;
+}
+
+export class PollRequestError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly status: number,
+    public readonly details: string[] = [],
+  ) {
+    super(code);
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: { method?: string; body?: unknown; pollId?: string } = {},
 ): Promise<T> {
-  const response = await fetch(input, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers || {}),
-    },
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const accessToken = await getAccessToken();
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const participantToken = options.pollId
+    ? loadParticipantToken(options.pollId)
+    : undefined;
+  if (participantToken) headers["X-Participant-Token"] = participantToken;
+
+  const response = await fetch(path, {
+    method: options.method ?? "GET",
+    headers,
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
+  const payload = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    details?: string[];
+  };
 
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`);
+    throw new PollRequestError(
+      payload.error ?? "request_failed",
+      response.status,
+      payload.details,
+    );
   }
 
-  return response.json() as Promise<T>;
+  return payload as T;
 }
 
-export async function listPolls(): Promise<EventPoll[]> {
-  const payload = await requestJson<{ polls: EventPoll[] }>("/api/polls");
-  return payload.polls;
+function patch(pollId: string, body: unknown) {
+  return request<PollView & { participantToken?: string }>(
+    `/api/polls/${pollId}`,
+    { method: "PATCH", body, pollId },
+  );
 }
 
-export async function clearPolls(): Promise<void> {
-  await fetch("/api/polls", {
-    method: "DELETE",
-  });
+export async function listMyPolls(): Promise<EventPoll[]> {
+  return (await request<{ polls: EventPoll[] }>("/api/polls")).polls;
 }
 
-export async function getPoll(pollId: string): Promise<EventPoll | undefined> {
-  const response = await fetch(`/api/polls/${pollId}`);
-
-  if (response.status === 404) return undefined;
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-
-  const payload = (await response.json()) as { poll: EventPoll };
-  return payload.poll;
+export async function getPoll(pollId: string): Promise<PollView | undefined> {
+  try {
+    return await request<PollView>(`/api/polls/${pollId}`, { pollId });
+  } catch (error) {
+    if (error instanceof PollRequestError && error.status === 404) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 export async function createPoll(input: CreatePollInput): Promise<EventPoll> {
-  const payload = await requestJson<{ poll: EventPoll }>("/api/polls", {
+  const payload = await request<{ poll: EventPoll }>("/api/polls", {
     method: "POST",
-    body: JSON.stringify(input),
+    body: input,
   });
   return payload.poll;
 }
 
-export async function claimParticipant(
+export async function claimSlot(
   pollId: string,
-  choice: ParticipantChoice,
-): Promise<EventPoll> {
-  const payload = await requestJson<{ poll: EventPoll }>(`/api/polls/${pollId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      action: "claim",
-      choice,
-    }),
+  choice: SlotChoice,
+): Promise<PollView> {
+  const { participantToken, ...view } = await patch(pollId, {
+    action: "claim",
+    choice,
   });
-  return payload.poll;
+  if (participantToken) saveParticipantToken(pollId, participantToken);
+  return view;
 }
 
-export async function releaseParticipant(
+export function submitAvailability(
   pollId: string,
-  participantId: string,
-  userId: string,
-): Promise<EventPoll> {
-  const payload = await requestJson<{ poll: EventPoll }>(`/api/polls/${pollId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      action: "release",
-      participantId,
-      userId,
-    }),
-  });
-  return payload.poll;
+  cells: CellInput[],
+): Promise<PollView> {
+  return patch(pollId, { action: "submit", cells });
 }
 
-export async function submitVotes(
+export function releaseSlot(
   pollId: string,
   participantId: string,
-  userId: string,
-  statuses: Record<string, VoteStatus>,
-): Promise<EventPoll> {
-  const payload = await requestJson<{ poll: EventPoll }>(`/api/polls/${pollId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      action: "vote",
-      participantId,
-      userId,
-      statuses,
-    }),
-  });
-  return payload.poll;
+): Promise<PollView> {
+  return patch(pollId, { action: "release", participantId });
 }
 
-export async function confirmPollOption(
+export function confirmPoll(
   pollId: string,
-  optionId: string,
-): Promise<EventPoll> {
-  const payload = await requestJson<{ poll: EventPoll }>(`/api/polls/${pollId}`, {
-    method: "PATCH",
-    body: JSON.stringify({
-      action: "confirm",
-      optionId,
-    }),
-  });
-  return payload.poll;
+  startsAt: string,
+  endsAt: string,
+): Promise<PollView> {
+  return patch(pollId, { action: "confirm", startsAt, endsAt });
 }
-
-export { findParticipantByUser, getParticipantVoteMap };

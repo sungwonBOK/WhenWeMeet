@@ -1,5 +1,7 @@
 # Architecture Draft
 
+> 이 문서는 초기 설계 기록입니다. 현재 기준은 [prd.md](prd.md)입니다.
+
 ## Initial Stack
 
 - Web: Next.js + TypeScript
