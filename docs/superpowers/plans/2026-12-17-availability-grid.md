@@ -506,6 +506,13 @@ npm run build                       # 빌드
       ).toContain("time_range_invalid");
     });
 
+    it("이름을 많이 넣어 인원 제한을 넘길 수 없다", () => {
+      const participantNames = Array.from({ length: 101 }, (_, i) => `이름${i}`);
+      expect(errorsOf({ ...base, participantNames })).toContain(
+        "expected_count_invalid",
+      );
+    });
+
     it("오늘과 3개월 뒤 당일은 허용한다", () => {
       expect(errorsOf({ ...base, dates: ["2026-12-17", "2027-03-17"] })).toEqual(
         [],
@@ -541,7 +548,7 @@ npm run build                       # 빌드
 
   export const POLL_INPUT_ERROR_TEXT: Record<PollInputError, string> = {
     title_required: "약속 이름을 입력해 주세요.",
-    expected_count_invalid: "전체 인원은 1명 이상이어야 합니다.",
+    expected_count_invalid: `전체 인원은 1~${MAX_EXPECTED_COUNT}명이어야 합니다.`,
     dates_required: "날짜를 하나 이상 골라 주세요.",
     too_many_dates: `날짜는 최대 ${MAX_POLL_DATES}개까지 고를 수 있습니다.`,
     date_invalid: "올바르지 않은 날짜가 있습니다.",
@@ -591,7 +598,8 @@ npm run build                       # 빌드
     if (
       !Number.isInteger(expectedCount) ||
       expectedCount < 1 ||
-      expectedCount > MAX_EXPECTED_COUNT
+      expectedCount > MAX_EXPECTED_COUNT ||
+      names.length > MAX_EXPECTED_COUNT
     ) {
       errors.push("expected_count_invalid");
     }
@@ -648,7 +656,7 @@ npm run build                       # 빌드
   }
   ```
 
-- [ ] 4. 실행: `npx vitest run src/lib/pollInput.test.ts` → 7개 통과.
+- [ ] 4. 실행: `npx vitest run src/lib/pollInput.test.ts` → 8개 통과.
 - [ ] 5. 커밋: `feat: validate poll creation input`
 
 **Done when:** `pollInput.test.ts`가 통과한다.
