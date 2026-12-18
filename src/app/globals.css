@@ -241,6 +241,11 @@ h2 {
   padding-left: 22px;
 }
 
+a.link-button {
+  align-items: center;
+  display: inline-flex;
+}
+
 /* 입력 */
 
 .form-grid {

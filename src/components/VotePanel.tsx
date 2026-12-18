@@ -370,6 +370,17 @@ export function VotePanel({ pollId }: { pollId: string }) {
             고를 수 있습니다.
           </p>
         ) : null}
+        <p className="login-line">
+          {view.viewer.isHost ? (
+            <Link className="link-button" href="/" onClick={confirmLeave}>
+              내 약속 목록
+            </Link>
+          ) : (
+            <Link className="link-button" href="/" onClick={confirmLeave}>
+              나도 약속 만들기
+            </Link>
+          )}
+        </p>
       </div>
     </main>
   );

@@ -502,6 +502,17 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
           ) : null}
         </section>
 
+        <p className="login-line">
+          {isHost ? (
+            <Link className="link-button" href="/">
+              내 약속 목록
+            </Link>
+          ) : (
+            <Link className="link-button" href="/">
+              나도 약속 만들기
+            </Link>
+          )}
+        </p>
         {!isHost ? (
           <p className="login-line">
             이 약속을 만드셨나요?{" "}

@@ -1,8 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { SITE_URL } from "@/lib/siteUrl";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "언제 만날래?",
+  metadataBase: new URL(SITE_URL),
+  title: "언제 만날래? - 모임 약속 시간 조율",
+  openGraph: {
+    title: "언제 만날래?",
+    description: "되는 시간을 칠하면 가장 많이 모일 수 있는 시간을 찾아 줍니다.",
+    siteName: "언제 만날래?",
+    locale: "ko_KR",
+    type: "website",
+  },
   appleWebApp: { title: "언제 만날래?", statusBarStyle: "default" },
   description: "되는 시간을 칠하면 가장 많이 모일 수 있는 시간을 찾아 줍니다.",
 };
