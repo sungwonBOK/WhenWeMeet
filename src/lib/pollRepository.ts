@@ -1,10 +1,7 @@
 export {
-  claimParticipant,
-  clearPolls,
-  confirmPollOption,
+  PollConflictError,
   createPoll,
-  getPoll,
-  listPolls,
-  releaseParticipant,
-  submitVotes,
+  getStoredPoll,
+  listPollsByHost,
+  updatePoll,
 } from "@/lib/supabasePollRepository";

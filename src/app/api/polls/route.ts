@@ -1,24 +1,33 @@
 import { NextResponse } from "next/server";
-import {
-  clearPolls,
-  createPoll,
-  listPolls,
-} from "@/lib/pollRepository";
-import type { CreatePollInput } from "@/types/domain";
+import { todayInKst } from "@/lib/dates";
+import { validateCreatePollInput } from "@/lib/pollInput";
+import { createPoll, listPollsByHost } from "@/lib/pollRepository";
+import { getRequestUserId } from "@/lib/serverAuth";
+import { toPublicPoll } from "@/lib/slots";
 
-export async function GET() {
-  const polls = await listPolls();
-  return NextResponse.json({ polls });
+export async function GET(request: Request) {
+  const userId = await getRequestUserId(request);
+  if (!userId) return NextResponse.json({ polls: [] });
+
+  const polls = await listPollsByHost(userId);
+  return NextResponse.json({ polls: polls.map(toPublicPoll) });
 }
 
 export async function POST(request: Request) {
-  const input = (await request.json()) as CreatePollInput;
-  const poll = await createPoll(input);
-  return NextResponse.json({ poll }, { status: 201 });
-}
+  const userId = await getRequestUserId(request);
+  if (!userId) {
+    return NextResponse.json({ error: "login_required" }, { status: 401 });
+  }
 
-export async function DELETE() {
-  await clearPolls();
-  return NextResponse.json({ ok: true });
-}
+  const body: unknown = await request.json().catch(() => null);
+  const validation = validateCreatePollInput(body, todayInKst());
+  if (!validation.ok) {
+    return NextResponse.json(
+      { error: "invalid_input", details: validation.errors },
+      { status: 400 },
+    );
+  }
 
+  const poll = await createPoll(validation.value, userId);
+  return NextResponse.json({ poll: toPublicPoll(poll) }, { status: 201 });
+}

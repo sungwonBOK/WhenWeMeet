@@ -1,86 +1,77 @@
-import type {
-  CreatePollInput,
-  EventOption,
-  EventPoll,
-  Participant,
-  ParticipantChoice,
-  Vote,
-  VoteStatus,
-} from "@/types/domain";
-import {
-  claimParticipantInPoll,
-  confirmPollOptionInPoll,
-  createPollFromInput,
-  releaseParticipantInPoll,
-  submitVotesInPoll,
-} from "@/lib/pollLogic";
+import { createPollFromInput } from "@/lib/slots";
 import {
   createSupabaseServerClient,
   getSupabaseAppSecret,
 } from "@/lib/supabaseServer";
+import type {
+  AvailabilityCell,
+  CreatePollInput,
+  StoredParticipant,
+  StoredPoll,
+} from "@/types/poll";
 
-function toOptionalString(value: unknown): string | undefined {
+/** 단톡방 전원이 한꺼번에 제출해도 버틸 만큼 넉넉하게 둔다. */
+const MAX_SAVE_ATTEMPTS = 20;
+const RETRY_DELAY_MS = 40;
+
+export class PollConflictError extends Error {}
+
+function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function normalizeOption(value: Record<string, unknown>): EventOption {
+function normalizeParticipant(raw: Record<string, unknown>): StoredParticipant {
   return {
-    id: String(value.id),
-    label: String(value.label),
-    startsAt: String(value.startsAt),
-    endsAt: toOptionalString(value.endsAt),
+    id: String(raw.id),
+    name: String(raw.name),
+    source: raw.source as StoredParticipant["source"],
+    claimStatus: raw.claimStatus as StoredParticipant["claimStatus"],
+    claimTokenHash: optionalString(raw.claimTokenHash),
+    slotOrder: Number(raw.slotOrder),
+    claimedAt: optionalString(raw.claimedAt),
+    releasedAt: optionalString(raw.releasedAt),
+    submittedAt: optionalString(raw.submittedAt),
   };
 }
 
-function normalizeParticipant(value: Record<string, unknown>): Participant {
-  const slotOrder =
-    typeof value.slotOrder === "number" ? value.slotOrder : undefined;
-
+function normalizeCell(raw: Record<string, unknown>): AvailabilityCell {
   return {
-    id: String(value.id),
-    name: String(value.name),
-    userId: toOptionalString(value.userId),
-    source: value.source as Participant["source"],
-    claimStatus: value.claimStatus as Participant["claimStatus"],
-    slotOrder,
-    claimedAt: toOptionalString(value.claimedAt),
-    releasedAt: toOptionalString(value.releasedAt),
+    participantId: String(raw.participantId),
+    date: String(raw.date),
+    hour: Number(raw.hour),
+    status: raw.status as AvailabilityCell["status"],
   };
 }
 
-function normalizeVote(value: Record<string, unknown>): Vote {
-  return {
-    optionId: String(value.optionId),
-    participantId: String(value.participantId),
-    voterUserId: String(value.voterUserId),
-    status: value.status as VoteStatus,
-  };
-}
-
-function normalizePoll(value: unknown): EventPoll | undefined {
+function normalizePoll(value: unknown): StoredPoll | undefined {
   if (!value || typeof value !== "object") return undefined;
 
   const raw = value as Record<string, unknown>;
-  const options = Array.isArray(raw.options) ? raw.options : [];
-  const participants = Array.isArray(raw.participants) ? raw.participants : [];
-  const votes = Array.isArray(raw.votes) ? raw.votes : [];
+  const list = (key: string) =>
+    (Array.isArray(raw[key]) ? raw[key] : []) as Array<Record<string, unknown>>;
+  const timeRange = raw.timeRange as StoredPoll["timeRange"] | null | undefined;
 
   return {
     id: String(raw.id),
+    hostUserId: String(raw.hostUserId),
+    version: Number(raw.version),
     title: String(raw.title),
-    description: toOptionalString(raw.description),
-    eventType: raw.eventType as EventPoll["eventType"],
+    eventType: raw.eventType as StoredPoll["eventType"],
     expectedCount: Number(raw.expectedCount),
-    resultsVisibility: "public_to_participants",
-    status: raw.status as EventPoll["status"],
-    options: options.map((item) => normalizeOption(item as Record<string, unknown>)),
-    participants: participants.map((item) =>
-      normalizeParticipant(item as Record<string, unknown>),
-    ),
-    votes: votes.map((item) => normalizeVote(item as Record<string, unknown>)),
-    confirmedOptionId: toOptionalString(raw.confirmedOptionId),
-    createdAt: toOptionalString(raw.createdAt),
-    updatedAt: toOptionalString(raw.updatedAt),
+    status: raw.status as StoredPoll["status"],
+    dates: (Array.isArray(raw.dates) ? raw.dates : []).map(String),
+    timeRange: timeRange
+      ? {
+          startHour: Number(timeRange.startHour),
+          endHour: Number(timeRange.endHour),
+        }
+      : undefined,
+    participants: list("participants").map(normalizeParticipant),
+    availability: list("availability").map(normalizeCell),
+    confirmedStartsAt: optionalString(raw.confirmedStartsAt),
+    confirmedEndsAt: optionalString(raw.confirmedEndsAt),
+    createdAt: optionalString(raw.createdAt),
+    updatedAt: optionalString(raw.updatedAt),
   };
 }
 
@@ -88,98 +79,88 @@ async function callRpc<T>(
   name: string,
   args: Record<string, unknown>,
 ): Promise<T> {
-  const supabase = createSupabaseServerClient();
-  const { data, error } = await supabase.rpc(name, {
+  const { data, error } = await createSupabaseServerClient().rpc(name, {
     p_app_secret: getSupabaseAppSecret(),
     ...args,
   });
 
   if (error) {
+    if (error.code === "40001" || error.message.includes("version_conflict")) {
+      throw new PollConflictError(error.message);
+    }
     throw new Error(`${name} failed: ${error.message}`);
   }
 
   return data as T;
 }
 
-async function savePoll(poll: EventPoll): Promise<EventPoll> {
-  const nextPoll = {
-    ...poll,
-    updatedAt: new Date().toISOString(),
-  };
-  const saved = await callRpc<unknown>("app_save_poll", {
-    p_poll: nextPoll,
-  });
-  const normalized = normalizePoll(saved);
+async function savePoll(
+  poll: StoredPoll,
+  expectedVersion: number | null,
+): Promise<StoredPoll> {
+  const saved = normalizePoll(
+    await callRpc<unknown>("app_save_poll", {
+      p_poll: poll,
+      p_expected_version: expectedVersion,
+    }),
+  );
 
-  if (!normalized) {
-    throw new Error("Supabase returned an invalid poll payload");
+  if (!saved) throw new Error("Supabase returned an invalid poll payload");
+  return saved;
+}
+
+export async function getStoredPoll(
+  pollId: string,
+): Promise<StoredPoll | undefined> {
+  return normalizePoll(
+    await callRpc<unknown>("app_get_poll", { p_poll_id: pollId }),
+  );
+}
+
+export async function listPollsByHost(
+  hostUserId: string,
+): Promise<StoredPoll[]> {
+  const data = await callRpc<unknown>("app_list_polls_by_host", {
+    p_host_user_id: hostUserId,
+  });
+
+  return (Array.isArray(data) ? data : [])
+    .map(normalizePoll)
+    .filter((poll): poll is StoredPoll => Boolean(poll));
+}
+
+export async function createPoll(
+  input: CreatePollInput,
+  hostUserId: string,
+): Promise<StoredPoll> {
+  return savePoll(createPollFromInput(input, hostUserId), null);
+}
+
+/**
+ * 약속을 읽고, update로 바꾸고, 읽은 버전 그대로일 때만 저장한다.
+ * 그 사이 다른 저장이 끼어들었으면 처음부터 다시 한다.
+ * update가 undefined를 돌려주면 저장하지 않고 읽은 약속을 그대로 돌려준다.
+ */
+export async function updatePoll(
+  pollId: string,
+  update: (poll: StoredPoll) => StoredPoll | undefined,
+): Promise<StoredPoll | undefined> {
+  for (let attempt = 1; ; attempt += 1) {
+    const poll = await getStoredPoll(pollId);
+    if (!poll) return undefined;
+
+    const next = update(poll);
+    if (!next) return poll;
+
+    try {
+      return await savePoll(next, poll.version);
+    } catch (error) {
+      const canRetry =
+        error instanceof PollConflictError && attempt < MAX_SAVE_ATTEMPTS;
+      if (!canRetry) throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.random() * RETRY_DELAY_MS * Math.min(attempt, 5)),
+      );
+    }
   }
-
-  return normalized;
 }
-
-export async function listPolls(): Promise<EventPoll[]> {
-  const data = await callRpc<unknown[]>("app_list_polls", {});
-  return Array.isArray(data)
-    ? data.map((item) => normalizePoll(item)).filter((item): item is EventPoll => Boolean(item))
-    : [];
-}
-
-export async function clearPolls(): Promise<void> {
-  await callRpc<void>("app_clear_polls", {});
-}
-
-export async function getPoll(pollId: string): Promise<EventPoll | undefined> {
-  const data = await callRpc<unknown>("app_get_poll", {
-    p_poll_id: pollId,
-  });
-  return normalizePoll(data);
-}
-
-export async function createPoll(input: CreatePollInput): Promise<EventPoll> {
-  return savePoll(createPollFromInput(input));
-}
-
-export async function claimParticipant(
-  pollId: string,
-  choice: ParticipantChoice,
-): Promise<EventPoll | undefined> {
-  const poll = await getPoll(pollId);
-  if (!poll) return undefined;
-
-  return savePoll(claimParticipantInPoll(poll, choice));
-}
-
-export async function releaseParticipant(
-  pollId: string,
-  participantId: string,
-  userId: string,
-): Promise<EventPoll | undefined> {
-  const poll = await getPoll(pollId);
-  if (!poll) return undefined;
-
-  return savePoll(releaseParticipantInPoll(poll, participantId, userId));
-}
-
-export async function submitVotes(
-  pollId: string,
-  participantId: string,
-  userId: string,
-  statuses: Record<string, VoteStatus>,
-): Promise<EventPoll | undefined> {
-  const poll = await getPoll(pollId);
-  if (!poll) return undefined;
-
-  return savePoll(submitVotesInPoll(poll, participantId, userId, statuses));
-}
-
-export async function confirmPollOption(
-  pollId: string,
-  optionId: string,
-): Promise<EventPoll | undefined> {
-  const poll = await getPoll(pollId);
-  if (!poll) return undefined;
-
-  return savePoll(confirmPollOptionInPoll(poll, optionId));
-}
-
