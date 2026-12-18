@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recommendBlocks } from "@/lib/blocks";
+import { listAttendees, recommendBlocks, summarizeCells } from "@/lib/blocks";
 import type {
   EventPoll,
   PaintedStatus,
@@ -169,5 +169,71 @@ describe("recommendBlocks", () => {
     expect(result.blocks).toEqual([]);
     expect(result.requiresHostChoice).toBe(false);
     expect(result.missing).toHaveLength(2);
+  });
+});
+
+describe("summarizeCells", () => {
+  it("칸마다 응답자 대비 점수 비율을 돌려준다", () => {
+    const summary = summarizeCells(
+      makePoll({
+        민수: at([18, 19]),
+        지영: at([19], "maybe"),
+        현우: null,
+      }),
+    );
+
+    expect(summary["2026-12-19|18"]).toBe(0.5);
+    expect(summary["2026-12-19|19"]).toBe(0.75);
+    expect(summary["2026-12-19|20"]).toBe(0);
+  });
+
+  it("응답자가 없으면 모든 칸이 0이다", () => {
+    const summary = summarizeCells(makePoll({ 민수: null }));
+    expect(Object.values(summary).every((ratio) => ratio === 0)).toBe(true);
+    expect(Object.keys(summary)).toHaveLength(4);
+  });
+});
+
+describe("listAttendees", () => {
+  const poll = makePoll({
+    민수: at([19, 20, 21]),
+    지영: { ...at([19]), ...at([20], "maybe") },
+    현우: at([19]),
+    수빈: null,
+  });
+
+  it("확정 시간에 걸친 모든 칸을 기준으로 가능·애매를 나눈다", () => {
+    const result = listAttendees(
+      poll,
+      "2026-12-19T19:30:00+09:00",
+      "2026-12-19T21:00:00+09:00",
+    );
+
+    expect(names(result.available)).toEqual(["민수"]);
+    expect(names(result.maybe)).toEqual(["지영"]);
+  });
+
+  it("끝 시각에 분이 있으면 그 시간 칸까지 본다", () => {
+    const result = listAttendees(
+      poll,
+      "2026-12-19T19:00:00+09:00",
+      "2026-12-19T20:30:00+09:00",
+    );
+    expect(names(result.available)).toEqual(["민수"]);
+  });
+
+  it("날짜만 조율이면 그 날짜의 응답을 본다", () => {
+    const dateOnly = makePoll(
+      { 민수: at([0]), 지영: at([0], "maybe"), 현우: {} },
+      { timeRange: null },
+    );
+    const result = listAttendees(
+      dateOnly,
+      "2026-12-19T00:00:00+09:00",
+      "2026-12-20T00:00:00+09:00",
+    );
+
+    expect(names(result.available)).toEqual(["민수"]);
+    expect(names(result.maybe)).toEqual(["지영"]);
   });
 });

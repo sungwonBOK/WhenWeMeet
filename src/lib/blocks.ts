@@ -149,3 +149,49 @@ export function recommendBlocks(
     ),
   };
 }
+
+export function summarizeCells(poll: EventPoll): Record<string, number> {
+  const respondents = poll.participants.filter((item) => item.submittedAt);
+  const statusOf = buildStatusLookup(poll);
+  const summary: Record<string, number> = {};
+
+  for (const date of poll.dates) {
+    for (const hour of getPollHours(poll)) {
+      const statuses = respondents.map((item) => statusOf(item.id, date, hour));
+      summary[cellKey(date, hour)] =
+        respondents.length === 0
+          ? 0
+          : groupByStatus(respondents, statuses).score / respondents.length;
+    }
+  }
+
+  return summary;
+}
+
+/** startsAt, endsAt은 "YYYY-MM-DDTHH:mm:00+09:00" 형식의 한국 시간이다. */
+export function listAttendees(
+  poll: EventPoll,
+  startsAt: string,
+  endsAt: string,
+): Pick<RecommendedBlock, "available" | "maybe"> {
+  const respondents = poll.participants.filter((item) => item.submittedAt);
+  const statusOf = buildStatusLookup(poll);
+  const date = startsAt.slice(0, 10);
+  let hours = getPollHours(poll);
+
+  if (poll.timeRange) {
+    const startHour = Number(startsAt.slice(11, 13));
+    const endsNextDay = endsAt.slice(0, 10) > date;
+    const endHour = endsNextDay
+      ? 24
+      : Number(endsAt.slice(11, 13)) + (endsAt.slice(14, 16) === "00" ? 0 : 1);
+    hours = hours.filter((hour) => hour >= startHour && hour < endHour);
+  }
+
+  const statuses = respondents.map((item) =>
+    worstStatus(statusOf, item.id, date, hours),
+  );
+  const { available, maybe } = groupByStatus(respondents, statuses);
+
+  return { available, maybe };
+}
