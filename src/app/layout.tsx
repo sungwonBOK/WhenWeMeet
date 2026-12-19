@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { VisitAnalytics } from "@/components/VisitAnalytics";
 import { SITE_URL } from "@/lib/siteUrl";
 import { CAPTURE_INSTALL_PROMPT } from "@/lib/installPrompt";
 import "./globals.css";
@@ -32,6 +33,7 @@ export default function RootLayout({
       <body>
         <script dangerouslySetInnerHTML={{ __html: CAPTURE_INSTALL_PROMPT }} />
         {children}
+        <VisitAnalytics />
       </body>
     </html>
   );

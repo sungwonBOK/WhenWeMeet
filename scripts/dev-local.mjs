@@ -48,6 +48,7 @@ kakao.listen(KAKAO_PORT, "127.0.0.1", () => {
         ...process.env,
         DATABASE_URL: `postgresql://postgres:postgres@127.0.0.1:${DB_PORT}/postgres?sslmode=disable`,
         SESSION_SECRET: "local-only-session-secret-0123456789abcdef",
+        STATS_PASSWORD: "local-stats-password",
         KAKAO_REST_API_KEY: "local",
         KAKAO_AUTH_BASE: kakaoUrl,
         KAKAO_API_BASE: kakaoUrl,
