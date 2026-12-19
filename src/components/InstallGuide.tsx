@@ -155,7 +155,7 @@ export function InstallGuide() {
   if (path === "kakao") {
     return (
       <section className="panel">
-        <h1>인터넷 앱에서 설치해 주세요</h1>
+        <h1>먼저 인터넷 앱으로 열어 주세요</h1>
         <p>
           카카오톡 안에서는 설치할 수 없습니다. 아래 버튼을 누르면 인터넷 앱에서
           이어집니다.
@@ -181,10 +181,10 @@ export function InstallGuide() {
 
     return (
       <section className="panel">
-        <h1>Safari나 Chrome에서 열어 주세요</h1>
+        <h1>먼저 {isAndroid ? "Chrome으로" : "Safari로"} 열어 주세요</h1>
         <p>
           네이버, 구글, 인스타그램 같은 앱 안에서는 설치할 수 없습니다.{" "}
-          아래 버튼을 누르면 설치할 수 있는 곳에서 이어집니다.
+          초록색 버튼을 누르면 열리고, 거기서 설치 방법이 이어집니다.
         </p>
         {isAndroid ? (
           <a
@@ -199,12 +199,12 @@ export function InstallGuide() {
               Safari로 열기
             </a>
             <a className="button secondary full" href={iosUrls.chrome}>
-              Chrome으로 열기
+              Chrome을 쓴다면 Chrome으로 열기
             </a>
           </>
         )}
         <p className="hint">
-          버튼을 눌러도 안 열리면 주소를 복사해 {isAndroid ? "Chrome" : "Safari"}에
+          안 열리면 주소를 복사해 {isAndroid ? "Chrome" : "Safari"}에
           붙여 넣으세요.
         </p>
         <CopyAddress isBackup />
