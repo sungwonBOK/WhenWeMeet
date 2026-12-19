@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { copyText } from "@/lib/clipboard";
 import {
+  buildChromeUrl,
   buildExternalUrl,
   getMenuGuide,
   type MenuGuide,
@@ -173,13 +174,25 @@ export function InstallGuide() {
   }
 
   if (path === "inapp") {
+    const isAndroid = /Android/.test(navigator.userAgent);
+
     return (
       <section className="panel">
         <h1>Safari나 Chrome에서 열어 주세요</h1>
         <p>
-          지금 보고 있는 앱 안에서는 설치할 수 없습니다. 주소를 복사해 아이폰은
-          Safari, 안드로이드는 Chrome에 붙여 넣으세요.
+          네이버, 구글, 인스타그램 같은 앱 안에서는 설치할 수 없습니다.{" "}
+          {isAndroid
+            ? "아래 버튼을 누르면 Chrome에서 이어집니다."
+            : "주소를 복사해 Safari에 붙여 넣으세요."}
         </p>
+        {isAndroid ? (
+          <a
+            className="button full"
+            href={buildChromeUrl(`${window.location.origin}/install`)}
+          >
+            Chrome으로 열기
+          </a>
+        ) : null}
         <CopyAddress />
       </section>
     );

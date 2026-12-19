@@ -8,7 +8,7 @@ export function getInstallPath(
   if (isInstalled) return "none";
   if (/KAKAOTALK/i.test(userAgent)) return "kakao";
   // 다른 앱 안에 열린 화면에서는 홈 화면에 추가할 수 없다.
-  if (/NAVER\(|Instagram|FBAN|FBAV|Line\//.test(userAgent)) return "inapp";
+  if (/NAVER\(|GSA\/|Instagram|FBAN|FBAV|Line\//.test(userAgent)) return "inapp";
   if (/iPhone|iPad|iPod/.test(userAgent)) return "ios";
   if (/Android/.test(userAgent)) return "android";
   return "none";
@@ -36,6 +36,12 @@ export function getMenuGuide(userAgent: string): MenuGuide {
   return /SamsungBrowser/.test(userAgent)
     ? { icon: "lines", spot: "bottom-right" }
     : { icon: "dots", spot: "top-right" };
+}
+
+/** 안드로이드에서 다른 앱 안의 화면을 Chrome으로 여는 주소. */
+export function buildChromeUrl(url: string): string {
+  const { host, pathname } = new URL(url);
+  return `intent://${host}${pathname}#Intent;scheme=https;package=com.android.chrome;end`;
 }
 
 /** 카카오톡 안의 화면을 휴대폰 기본 브라우저로 여는 주소. */

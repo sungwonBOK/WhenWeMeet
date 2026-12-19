@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildChromeUrl,
   buildExternalUrl,
   getInstallPath,
   getMenuGuide,
@@ -12,6 +13,7 @@ const UA = {
   kakaoIphone: `${IPHONE} Mobile/15E148 KAKAOTALK 11.5.0`,
   naverIphone: `${IPHONE} Mobile/15E148 NAVER(inapp; search; 2000; 12.1.0)`,
   instagram: `${ANDROID} Chrome/140.0 Mobile Safari/537.36 Instagram 390.0`,
+  googleIphone: `${IPHONE} GSA/380.0 Mobile/15E148 Safari/604.1`,
   safari18: `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`,
   safari26: `${IPHONE} Version/26.1 Mobile/15E148 Safari/604.1`,
   chromeIphone: `${IPHONE} CriOS/140.0 Mobile/15E148 Safari/604.1`,
@@ -29,6 +31,7 @@ describe("getInstallPath", () => {
   it("설치할 수 없는 다른 앱 안인지 알아낸다", () => {
     expect(getInstallPath(UA.naverIphone, false)).toBe("inapp");
     expect(getInstallPath(UA.instagram, false)).toBe("inapp");
+    expect(getInstallPath(UA.googleIphone, false)).toBe("inapp");
   });
 
   it("휴대폰 종류에 맞는 방법을 고른다", () => {
@@ -62,6 +65,14 @@ describe("getMenuGuide", () => {
       icon: "lines",
       spot: "bottom-right",
     });
+  });
+});
+
+describe("buildChromeUrl", () => {
+  it("안드로이드의 다른 앱 안에서 Chrome으로 여는 주소를 만든다", () => {
+    expect(buildChromeUrl("https://meet.example/install")).toBe(
+      "intent://meet.example/install#Intent;scheme=https;package=com.android.chrome;end",
+    );
   });
 });
 
