@@ -6,6 +6,7 @@ import { copyText } from "@/lib/clipboard";
 import {
   buildChromeUrl,
   buildExternalUrl,
+  buildIosBrowserUrls,
   getMenuGuide,
   type MenuGuide,
 } from "@/lib/installPath";
@@ -108,14 +109,14 @@ function Pointer({ guide }: { guide: MenuGuide }) {
   );
 }
 
-function CopyAddress() {
+function CopyAddress({ isBackup = false }: { isBackup?: boolean }) {
   const [copied, setCopied] = useState<boolean>();
 
   return (
     <>
       <p className="address">{`${window.location.host}/install`}</p>
       <button
-        className="button full"
+        className={`button full ${isBackup ? "secondary" : ""}`}
         type="button"
         onClick={async () =>
           setCopied(await copyText(`${window.location.origin}/install`))
@@ -175,25 +176,38 @@ export function InstallGuide() {
 
   if (path === "inapp") {
     const isAndroid = /Android/.test(navigator.userAgent);
+    const installUrl = `${window.location.origin}/install`;
+    const iosUrls = buildIosBrowserUrls(installUrl);
 
     return (
       <section className="panel">
         <h1>Safari나 Chrome에서 열어 주세요</h1>
         <p>
           네이버, 구글, 인스타그램 같은 앱 안에서는 설치할 수 없습니다.{" "}
-          {isAndroid
-            ? "아래 버튼을 누르면 Chrome에서 이어집니다."
-            : "주소를 복사해 Safari에 붙여 넣으세요."}
+          아래 버튼을 누르면 설치할 수 있는 곳에서 이어집니다.
         </p>
         {isAndroid ? (
           <a
             className="button full"
-            href={buildChromeUrl(`${window.location.origin}/install`)}
+            href={buildChromeUrl(installUrl)}
           >
             Chrome으로 열기
           </a>
-        ) : null}
-        <CopyAddress />
+        ) : (
+          <>
+            <a className="button full" href={iosUrls.safari}>
+              Safari로 열기
+            </a>
+            <a className="button secondary full" href={iosUrls.chrome}>
+              Chrome으로 열기
+            </a>
+          </>
+        )}
+        <p className="hint">
+          버튼을 눌러도 안 열리면 주소를 복사해 {isAndroid ? "Chrome" : "Safari"}에
+          붙여 넣으세요.
+        </p>
+        <CopyAddress isBackup />
       </section>
     );
   }

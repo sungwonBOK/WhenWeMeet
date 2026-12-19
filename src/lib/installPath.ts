@@ -44,6 +44,22 @@ export function buildChromeUrl(url: string): string {
   return `intent://${host}${pathname}#Intent;scheme=https;package=com.android.chrome;end`;
 }
 
+/**
+ * 아이폰에서 다른 앱 안의 화면을 Safari나 Chrome으로 여는 주소.
+ * Safari용은 애플이 공식으로 보장하지 않고(iOS 17부터 알려짐), Chrome은 깔려
+ * 있어야 열린다. 안 될 때 쓸 주소 복사를 항상 함께 보여 준다.
+ */
+export function buildIosBrowserUrls(url: string): {
+  safari: string;
+  chrome: string;
+} {
+  const { host, pathname } = new URL(url);
+  return {
+    safari: `x-safari-https://${host}${pathname}`,
+    chrome: `googlechromes://${host}${pathname}`,
+  };
+}
+
 /** 카카오톡 안의 화면을 휴대폰 기본 브라우저로 여는 주소. */
 export function buildExternalUrl(url: string): string {
   return `kakaotalk://web/openExternal?url=${encodeURIComponent(url)}`;

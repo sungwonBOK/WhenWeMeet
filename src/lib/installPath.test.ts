@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildChromeUrl,
   buildExternalUrl,
+  buildIosBrowserUrls,
   getInstallPath,
   getMenuGuide,
 } from "@/lib/installPath";
@@ -73,6 +74,15 @@ describe("buildChromeUrl", () => {
     expect(buildChromeUrl("https://meet.example/install")).toBe(
       "intent://meet.example/install#Intent;scheme=https;package=com.android.chrome;end",
     );
+  });
+});
+
+describe("buildIosBrowserUrls", () => {
+  it("아이폰의 다른 앱 안에서 Safari와 Chrome으로 여는 주소를 만든다", () => {
+    expect(buildIosBrowserUrls("https://meet.example/install")).toEqual({
+      safari: "x-safari-https://meet.example/install",
+      chrome: "googlechromes://meet.example/install",
+    });
   });
 });
 
