@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { MouseEvent } from "react";
+import { InstallButton } from "@/components/InstallButton";
 import { useInstall } from "@/lib/useInstall";
 
 interface SiteHeaderProps {
@@ -27,9 +28,7 @@ export function SiteHeader({ isHome = false, onNavigate }: SiteHeaderProps) {
           홈으로
         </Link>
       ) : path && !isInstalled ? (
-        <Link className="chip" href="/install">
-          앱 설치
-        </Link>
+        <InstallButton className="chip">앱 설치</InstallButton>
       ) : null}
     </header>
   );

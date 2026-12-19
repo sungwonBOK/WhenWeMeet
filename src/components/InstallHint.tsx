@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { InstallButton } from "@/components/InstallButton";
 import { loadValue, storeValue } from "@/lib/sessionDraft";
 import { useInstall } from "@/lib/useInstall";
 
@@ -25,9 +25,7 @@ export function InstallHint() {
         <br />
         <span className="muted">휴대폰 첫 화면에 아이콘을 만듭니다.</span>
       </p>
-      <Link className="button" href="/install">
-        설치 방법
-      </Link>
+      <InstallButton className="button">설치하기</InstallButton>
       <button
         className="link-button quiet"
         type="button"

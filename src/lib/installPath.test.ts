@@ -1,17 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { buildExternalUrl, getInstallPath } from "@/lib/installPath";
+import {
+  buildExternalUrl,
+  getInstallPath,
+  getMenuGuide,
+} from "@/lib/installPath";
 
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)";
+const ANDROID = "Mozilla/5.0 (Linux; Android 15; SM-S921N)";
 const UA = {
-  kakaoAndroid:
-    "Mozilla/5.0 (Linux; Android 15; SM-S921N) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36;KAKAOTALK 2511500",
-  kakaoIphone:
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 KAKAOTALK 11.5.0",
-  safari:
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1",
-  chromeAndroid:
-    "Mozilla/5.0 (Linux; Android 15; SM-S921N) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36",
-  windows:
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36",
+  kakaoAndroid: `${ANDROID} Chrome/140.0 Mobile Safari/537.36;KAKAOTALK 2511500`,
+  kakaoIphone: `${IPHONE} Mobile/15E148 KAKAOTALK 11.5.0`,
+  naverIphone: `${IPHONE} Mobile/15E148 NAVER(inapp; search; 2000; 12.1.0)`,
+  instagram: `${ANDROID} Chrome/140.0 Mobile Safari/537.36 Instagram 390.0`,
+  safari18: `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`,
+  safari26: `${IPHONE} Version/26.1 Mobile/15E148 Safari/604.1`,
+  chromeIphone: `${IPHONE} CriOS/140.0 Mobile/15E148 Safari/604.1`,
+  chromeAndroid: `${ANDROID} Chrome/140.0 Mobile Safari/537.36`,
+  samsung: `${ANDROID} SamsungBrowser/28.0 Chrome/130.0 Mobile Safari/537.36`,
+  windows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/140.0 Safari/537.36",
 };
 
 describe("getInstallPath", () => {
@@ -20,14 +26,42 @@ describe("getInstallPath", () => {
     expect(getInstallPath(UA.kakaoIphone, false)).toBe("kakao");
   });
 
+  it("설치할 수 없는 다른 앱 안인지 알아낸다", () => {
+    expect(getInstallPath(UA.naverIphone, false)).toBe("inapp");
+    expect(getInstallPath(UA.instagram, false)).toBe("inapp");
+  });
+
   it("휴대폰 종류에 맞는 방법을 고른다", () => {
-    expect(getInstallPath(UA.safari, false)).toBe("ios");
+    expect(getInstallPath(UA.safari18, false)).toBe("ios");
     expect(getInstallPath(UA.chromeAndroid, false)).toBe("android");
+    expect(getInstallPath(UA.samsung, false)).toBe("android");
   });
 
   it("이미 설치했거나 PC면 안내하지 않는다", () => {
-    expect(getInstallPath(UA.safari, true)).toBe("none");
+    expect(getInstallPath(UA.safari18, true)).toBe("none");
     expect(getInstallPath(UA.windows, false)).toBe("none");
+  });
+});
+
+describe("getMenuGuide", () => {
+  it("먼저 누를 버튼의 모양과 위치를 브라우저마다 다르게 알려 준다", () => {
+    expect(getMenuGuide(UA.safari18)).toEqual({ icon: "share", spot: "bottom" });
+    expect(getMenuGuide(UA.safari26)).toEqual({
+      icon: "more",
+      spot: "bottom-right",
+    });
+    expect(getMenuGuide(UA.chromeIphone)).toEqual({
+      icon: "share",
+      spot: "top-right",
+    });
+    expect(getMenuGuide(UA.chromeAndroid)).toEqual({
+      icon: "dots",
+      spot: "top-right",
+    });
+    expect(getMenuGuide(UA.samsung)).toEqual({
+      icon: "lines",
+      spot: "bottom-right",
+    });
   });
 });
 

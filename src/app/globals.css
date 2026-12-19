@@ -154,16 +154,6 @@ h2 {
   font-weight: 700;
 }
 
-.icon-pair {
-  display: grid;
-  gap: 6px;
-}
-
-.icon-pair .step-icon {
-  height: 44px;
-  padding: 9px;
-}
-
 .install-steps li {
   counter-increment: step;
   align-items: center;
@@ -193,8 +183,94 @@ svg.step-icon {
 }
 
 svg.step-icon.dots {
-  fill: currentColor;
-  stroke: none;
+  stroke-width: 4;
+}
+
+/* 화살표가 덮지 않도록 자리를 비운다. */
+.shell:has(.install-pointer.top-right) {
+  padding-top: 100px;
+}
+
+.install-panel.bottom,
+.install-panel.bottom-right {
+  margin-bottom: 96px;
+}
+
+.install-pointer {
+  align-items: center;
+  animation: nudge 1s ease-in-out infinite alternate;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+  position: fixed;
+  z-index: 10;
+}
+
+.install-pointer > span {
+  align-items: center;
+  background: var(--ink);
+  border-radius: 12px;
+  color: #fff;
+  display: flex;
+  font-weight: 700;
+  gap: 6px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.install-pointer .step-icon {
+  background: #fff;
+  border-radius: 8px;
+  height: 32px;
+  padding: 6px;
+  width: 32px;
+}
+
+.install-pointer > i {
+  font-size: 34px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.install-pointer.bottom {
+  bottom: 4px;
+  left: 0;
+  margin: 0 auto;
+  right: 0;
+  width: max-content;
+}
+
+.install-pointer.bottom-right {
+  align-items: flex-end;
+  bottom: 4px;
+  right: 12px;
+}
+
+.install-pointer.top-right {
+  align-items: flex-end;
+  flex-direction: column-reverse;
+  right: 12px;
+  top: 4px;
+}
+
+.install-pointer.bottom-right > i,
+.install-pointer.top-right > i {
+  margin-right: 6px;
+}
+
+@keyframes nudge {
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install-pointer {
+    animation: none;
+  }
 }
 
 .address {
