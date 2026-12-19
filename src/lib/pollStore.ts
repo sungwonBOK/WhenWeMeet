@@ -91,6 +91,15 @@ export async function createPoll(input: CreatePollInput): Promise<EventPoll> {
   return payload.poll;
 }
 
+export async function deletePoll(pollId: string): Promise<void> {
+  try {
+    await request(`/api/polls/${pollId}`, { method: "DELETE" });
+  } catch (error) {
+    // 다른 기기에서 이미 지운 약속이면 지워진 것으로 본다.
+    if (!(error instanceof PollRequestError && error.status === 404)) throw error;
+  }
+}
+
 export function claimSlot(
   pollId: string,
   choice: SlotChoice,

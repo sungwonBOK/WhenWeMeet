@@ -868,9 +868,19 @@ button.grid-day {
   background: var(--surface-strong);
   border: 1px solid var(--line);
   border-radius: 8px;
+  display: flex;
+}
+
+.option-row a {
   display: grid;
+  flex: 1;
   gap: 2px;
   padding: 12px;
+}
+
+.option-row .link-button {
+  flex: none;
+  padding: 0 14px;
 }
 
 .option-row span {

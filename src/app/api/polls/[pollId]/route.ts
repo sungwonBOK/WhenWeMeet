@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   PollConflictError,
+  deletePoll,
   getStoredPoll,
   updatePoll,
 } from "@/lib/pollRepository";
@@ -71,6 +72,16 @@ export async function GET(request: Request, context: RouteContext) {
     getRequestUserId(request),
     getRequestTokenHash(request),
   );
+}
+
+export async function DELETE(request: Request, context: RouteContext) {
+  const userId = getRequestUserId(request);
+  if (!userId) return fail("login_required", 401);
+
+  const { pollId } = await context.params;
+  // 남의 약속인지 없는 약속인지는 구분해 알려 주지 않는다.
+  if (!(await deletePoll(pollId, userId))) return fail("poll_not_found", 404);
+  return NextResponse.json({ ok: true });
 }
 
 export async function PATCH(request: Request, context: RouteContext) {

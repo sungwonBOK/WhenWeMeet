@@ -122,6 +122,18 @@ export async function createPoll(
   return savePoll(createPollFromInput(input, hostUserId), null);
 }
 
+/** 모임장 본인의 약속만 지운다. 참여자와 응답도 함께 지워진다. */
+export async function deletePoll(
+  pollId: string,
+  hostUserId: string,
+): Promise<boolean> {
+  const rows = await query(
+    "delete from event_polls where id = $1 and host_user_id = $2 returning id",
+    [pollId, hostUserId],
+  );
+  return rows.length > 0;
+}
+
 /**
  * 약속을 읽고, update로 바꾸고, 읽은 버전 그대로일 때만 저장한다.
  * 그 사이 다른 저장이 끼어들었으면 처음부터 다시 한다.

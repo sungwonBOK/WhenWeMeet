@@ -17,7 +17,7 @@ export function StatusScreen({ state, onRetry }: StatusScreenProps) {
           <>
             <h1>약속을 찾을 수 없습니다</h1>
             <p className="muted">
-              링크가 잘렸을 수 있습니다. 단톡방의 링크를 다시 눌러 주세요.
+              모임장이 삭제했거나 링크가 잘렸을 수 있습니다. 단톡방의 링크를 다시 눌러 보세요.
             </p>
             <Link className="button" href="/">
               홈으로

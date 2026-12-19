@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createPoll,
+  deletePoll,
   getStoredPoll,
   listPollsByHost,
   updatePoll,
@@ -76,6 +77,31 @@ describe("약속 저장소", () => {
     expect((await listPollsByHost("host-list")).map((poll) => poll.id)).toEqual([
       mine.id,
     ]);
+  });
+
+  it("모임장만 약속을 지울 수 있고 응답까지 함께 지워진다", async () => {
+    const { id } = await createPoll(input, "host-a");
+    await updatePoll(id, (poll) => {
+      const result = submitAvailabilityInPoll(claim(poll, 0, "hash"), "hash", [
+        { date: "2026-12-19", hour: 18, status: "available" },
+      ]);
+      if (!result.ok) throw new Error(result.error);
+      return result.poll;
+    });
+
+    expect(await deletePoll(id, "host-b")).toBe(false);
+    expect((await getStoredPoll(id))?.availability).toHaveLength(1);
+
+    expect(await deletePoll(id, "host-a")).toBe(true);
+    expect(await getStoredPoll(id)).toBeUndefined();
+    for (const table of ["poll_dates", "participant_slots", "availability"]) {
+      const { rows } = await db.query(
+        `select 1 from ${table} where poll_id = $1`,
+        [id],
+      );
+      expect(rows).toHaveLength(0);
+    }
+    expect(await deletePoll(id, "host-a")).toBe(false);
   });
 
   it("15명이 동시에 선택하고 제출해도 아무 응답도 사라지지 않는다", async () => {
