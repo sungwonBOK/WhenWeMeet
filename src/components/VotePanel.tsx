@@ -17,6 +17,7 @@ import { MAX_NAME_LENGTH } from "@/lib/constants";
 import { formatKoreanDate, formatKstRange } from "@/lib/dates";
 import {
   claimSlot,
+  leaveSlot,
   PollRequestError,
   submitAvailability,
 } from "@/lib/pollStore";
@@ -121,6 +122,39 @@ export function VotePanel({ pollId }: { pollId: string }) {
     }
   }
 
+  async function handleLeave() {
+    const lost = me?.submittedAt
+      ? "제출한 응답"
+      : Object.keys(paint).length > 0
+        ? "칠한 내용"
+        : undefined;
+    if (lost && !window.confirm(`${lost}이 지워집니다. 이름을 다시 고를까요?`)) {
+      return;
+    }
+
+    setError(undefined);
+    setIsSaving(true);
+    try {
+      const next = await leaveSlot(pollId);
+      storeValue("session", draftKey, undefined);
+      setPaint({});
+      setIsDirty(false);
+      setIsSaved(false);
+      setPicked(undefined);
+      setName("");
+      setView(next);
+      window.scrollTo({ top: 0 });
+    } catch (caught) {
+      // 이미 비워진 자리라면 새로 불러오면 이름 고르기가 나온다.
+      if (!(caught instanceof PollRequestError && caught.status === 403)) {
+        setError("이름을 바꾸지 못했습니다. 다시 눌러 주세요.");
+      }
+      await reload();
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function handleSubmit() {
     if (
       Object.keys(paint).length === 0 &&
@@ -143,9 +177,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
       if (caught instanceof PollRequestError && caught.status === 403) {
         storeValue("session", draftKey, undefined);
         setIsDirty(false);
-        setError(
-          "모임장이 이 자리를 비웠습니다. 이름을 다시 고른 뒤 칠해 주세요.",
-        );
+        setError("이 자리가 비워졌습니다. 이름을 다시 고른 뒤 칠해 주세요.");
         await reload();
       } else {
         setError("저장하지 못했습니다. 칠한 내용은 그대로 있으니 다시 눌러 주세요.");
@@ -287,8 +319,9 @@ export function VotePanel({ pollId }: { pollId: string }) {
             </form>
             {openSlots.length < namedSlots.length ? (
               <p className="hint">
-                내 이름이 이미 &lsquo;참여 중&rsquo;인가요? 휴대폰을 바꿨거나 다른
-                분이 잘못 고른 경우입니다. 모임장에게 자리를 비워 달라고 해 주세요.
+                내 이름이 이미 &lsquo;참여 중&rsquo;인가요? 전에 답한 적이 있다면 그때
+                쓴 앱이나 브라우저에서 링크를 열어 주세요. 아니면 모임장에게 자리를
+                비워 달라고 해 주세요.
               </p>
             ) : null}
           </section>
@@ -299,6 +332,14 @@ export function VotePanel({ pollId }: { pollId: string }) {
                 ? `${me.name}님의 응답입니다`
                 : `${me.name}님, 되는 ${hasTime ? "시간을" : "날짜를"} 칠해 주세요`}
             </h2>
+            <button
+              className="link-button quiet not-me"
+              disabled={isSaving}
+              type="button"
+              onClick={handleLeave}
+            >
+              {me.name}님이 아닌가요? 이름 다시 고르기
+            </button>
             <p className="muted">
               {me.submittedAt ? "바뀐 일정이 있으면 다시 칠하고 제출하세요. " : ""}
               {hasTime
@@ -366,12 +407,6 @@ export function VotePanel({ pollId }: { pollId: string }) {
             </div>
           </section>
         )}
-        {me ? (
-          <p className="hint">
-            {me.name}님이 아닌가요? 모임장에게 자리를 비워 달라고 하면 이름을 다시
-            고를 수 있습니다.
-          </p>
-        ) : null}
         <p className="login-line">
           {view.viewer.isHost ? (
             <Link className="link-button" href="/" onClick={confirmLeave}>

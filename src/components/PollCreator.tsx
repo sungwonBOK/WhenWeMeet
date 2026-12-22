@@ -10,6 +10,7 @@ import {
   MAX_TITLE_LENGTH,
   parseParticipantNames,
   POLL_INPUT_ERROR_TEXT,
+  splitSpacedNames,
   validateCreatePollInput,
   type PollInputError,
 } from "@/lib/pollInput";
@@ -82,6 +83,10 @@ export function PollCreator() {
     () => parseParticipantNames(draft.namesText),
     [draft.namesText],
   );
+  const wasSplitBySpace = draft.namesText
+    .split(/[\n,]/)
+    .some((piece) => splitSpacedNames(piece).length > 1);
+  const spacedNames = names.filter((name) => name.includes(" "));
 
   useEffect(() => {
     setDraft(loadDraft(today));
@@ -277,11 +282,17 @@ export function PollCreator() {
           <p className="hint">
             {names.length > 0
               ? `${names.length}명: ${names.join(", ")}`
-              : "쉼표나 줄바꿈으로 구분합니다. 이름을 넣어 두면 누가 아직 답하지 않았는지 알 수 있습니다."}
+              : "쉼표, 줄바꿈, 띄어쓰기로 구분합니다. 이름을 넣어 두면 누가 아직 답하지 않았는지 알 수 있습니다."}
           </p>
-          {names.some((name) => name.includes(" ")) ? (
+          {wasSplitBySpace ? (
             <p className="hint">
-              띄어쓰기로는 나뉘지 않습니다. 여러 명이면 쉼표를 넣어 주세요.
+              띄어쓰기로도 나눴습니다. 한 사람 이름이면 붙여 써 주세요.
+            </p>
+          ) : null}
+          {spacedNames.length > 0 ? (
+            <p className="hint">
+              한 사람으로 본 이름: {spacedNames.join(", ")}. 여러 명이면 쉼표를
+              넣어 주세요.
             </p>
           ) : null}
         </div>

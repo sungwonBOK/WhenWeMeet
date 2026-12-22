@@ -417,6 +417,11 @@ svg.step-icon.dots {
   margin: -12px 0;
 }
 
+.not-me {
+  justify-self: start;
+  margin: -12px 0;
+}
+
 .steps {
   display: grid;
   gap: 6px;

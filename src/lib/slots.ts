@@ -93,7 +93,8 @@ export function claimSlotInPoll(
       source: "self_created",
       claimStatus: "claimed",
       claimTokenHash: tokenHash,
-      slotOrder: poll.participants.length + 1,
+      // 중간 자리가 빠졌어도 번호가 겹치지 않게 마지막 번호 뒤에 붙인다.
+      slotOrder: Math.max(0, ...poll.participants.map((p) => p.slotOrder)) + 1,
       claimedAt,
     };
 
@@ -215,6 +216,49 @@ export function releaseSlotInPoll(
     availability: poll.availability.filter(
       (cell) => cell.participantId !== participantId,
     ),
+  };
+}
+
+/**
+ * 참여자가 잘못 고른 이름을 스스로 내려놓는다. 자기 토큰의 자리만 비울 수 있고,
+ * 이번에 직접 적어 넣은 이름은 함께 지운다.
+ */
+export function leaveSlotInPoll(
+  poll: StoredPoll,
+  tokenHash: string,
+  now: Date = new Date(),
+): SlotResult {
+  const participantId = findParticipantIdByTokenHash(poll, tokenHash);
+  const slot = poll.participants.find((item) => item.id === participantId);
+  if (!slot) return { ok: false, error: "forbidden" };
+
+  const released = releaseSlotInPoll(poll, slot.id, now);
+  // releasedAt이 있으면 모임장이 한 번 비운 이름이라 이번에 적은 것이 아니다.
+  if (slot.source !== "self_created" || slot.releasedAt) {
+    return { ok: true, participantId: slot.id, poll: released };
+  }
+
+  // 인원 밖으로 새로 들어온 자리는 없애고, 빈 자리는 빈 자리로 되돌린다.
+  const namedCount = poll.participants.filter(
+    (item) => item.source === "host_entered",
+  ).length;
+  const participants =
+    slot.slotOrder > poll.expectedCount
+      ? released.participants.filter((item) => item.id !== slot.id)
+      : released.participants.map((item) =>
+          item.id === slot.id
+            ? {
+                ...item,
+                name: `빈 자리 ${slot.slotOrder - namedCount}`,
+                source: "empty_slot" as const,
+              }
+            : item,
+        );
+
+  return {
+    ok: true,
+    participantId: slot.id,
+    poll: { ...released, participants },
   };
 }
 

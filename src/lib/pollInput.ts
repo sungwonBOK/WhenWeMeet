@@ -29,11 +29,27 @@ export type PollInputValidation =
   | { ok: true; value: CreatePollInput }
   | { ok: false; errors: PollInputError[] };
 
+const NAME_WORD = /^[가-힣]{2,4}[A-Za-z0-9]?$/;
+const TITLE_WORD =
+  /^(선배|후배|언니|오빠|누나|동생|친구|선생|교수|팀장|대리|과장|부장)님?$/;
+
+/**
+ * 띄어쓰기로 늘어놓은 한글 이름("민수 지영")만 나눈다.
+ * "김 민수", "John Smith", "민수 선배"처럼 한 사람일 수 있는 것은 그대로 둔다.
+ */
+export function splitSpacedNames(piece: string): string[] {
+  const words = piece.split(/\s+/).map(cleanName).filter(Boolean);
+  const isList =
+    words.length > 1 &&
+    words.every((word) => NAME_WORD.test(word) && !TITLE_WORD.test(word));
+  return isList ? words : [piece];
+}
+
 export function parseParticipantNames(text: string): string[] {
   const seen = new Set<string>();
   const names: string[] = [];
 
-  for (const piece of text.split(/[\n,]/)) {
+  for (const piece of text.split(/[\n,]/).flatMap(splitSpacedNames)) {
     const name = cleanName(piece);
     if (!name || seen.has(name)) continue;
     seen.add(name);

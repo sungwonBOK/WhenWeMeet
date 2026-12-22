@@ -4,6 +4,7 @@ import {
   confirmPollInPoll,
   createPollFromInput,
   findParticipantIdByTokenHash,
+  leaveSlotInPoll,
   releaseSlotInPoll,
   submitAvailabilityInPoll,
   toPublicPoll,
@@ -261,6 +262,95 @@ describe("releaseSlotInPoll", () => {
     expect(
       claimSlotInPoll(released, { mode: "existing", slotId }, "hash-b", NOW).ok,
     ).toBe(true);
+  });
+});
+
+describe("leaveSlotInPoll", () => {
+  it("내 자리만 비우고 응답을 지운다", () => {
+    const { poll, slotId } = claimedPoll();
+    const submitted = submitAvailabilityInPoll(
+      poll,
+      "hash-a",
+      [{ date: "2026-12-19", hour: 18, status: "available" }],
+      NOW,
+    );
+    if (!submitted.ok) throw new Error("제출 실패");
+
+    const left = leaveSlotInPoll(submitted.poll, "hash-a", NOW);
+    if (!left.ok) throw new Error("비우기 실패");
+
+    expect(left.participantId).toBe(slotId);
+    expect(left.poll.participants[0]).toMatchObject({
+      name: "민수",
+      claimStatus: "unclaimed",
+    });
+    expect(left.poll.availability).toEqual([]);
+  });
+
+  it("자리가 없는 기기는 아무것도 비울 수 없다", () => {
+    const { poll } = claimedPoll();
+    expect(leaveSlotInPoll(poll, "hash-x", NOW)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+  });
+
+  it("빈 자리에 적은 이름은 지우고 빈 자리로 되돌린다", () => {
+    const poll = makePoll();
+    const claimed = claimSlotInPoll(
+      poll,
+      { mode: "empty", slotId: poll.participants[3].id, name: "현우" },
+      "hash-a",
+      NOW,
+    );
+    if (!claimed.ok) throw new Error("선택 실패");
+
+    const left = leaveSlotInPoll(claimed.poll, "hash-a", NOW);
+
+    expect(left.ok && left.poll.participants[3]).toMatchObject({
+      name: "빈 자리 2",
+      source: "empty_slot",
+    });
+  });
+
+  it("인원 밖으로 새로 들어온 자리는 없앤다", () => {
+    const claimed = claimSlotInPoll(
+      makePoll(),
+      { mode: "new", name: "수빈" },
+      "hash-a",
+      NOW,
+    );
+    if (!claimed.ok) throw new Error("선택 실패");
+
+    const left = leaveSlotInPoll(claimed.poll, "hash-a", NOW);
+
+    expect(left.ok && left.poll.participants.map((p) => p.name)).not.toContain(
+      "수빈",
+    );
+  });
+
+  it("모임장이 비운 뒤 다시 고른 이름은 남겨 둔다", () => {
+    const first = claimSlotInPoll(
+      makePoll(),
+      { mode: "new", name: "수빈" },
+      "hash-a",
+      NOW,
+    );
+    if (!first.ok) throw new Error("선택 실패");
+    const slotId = first.participantId;
+    const again = claimSlotInPoll(
+      releaseSlotInPoll(first.poll, slotId, NOW),
+      { mode: "existing", slotId },
+      "hash-b",
+      NOW,
+    );
+    if (!again.ok) throw new Error("다시 선택 실패");
+
+    const left = leaveSlotInPoll(again.poll, "hash-b", NOW);
+
+    expect(left.ok && left.poll.participants.map((p) => p.name)).toContain(
+      "수빈",
+    );
   });
 });
 

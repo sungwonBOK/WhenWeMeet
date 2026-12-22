@@ -24,6 +24,27 @@ describe("parseParticipantNames", () => {
       "현우",
     ]);
   });
+
+  it("띄어쓰기로 늘어놓은 한글 이름도 나눈다", () => {
+    expect(parseParticipantNames("민수 지영 현우, 서연B")).toEqual([
+      "민수",
+      "지영",
+      "현우",
+      "서연B",
+    ]);
+    expect(parseParticipantNames("1. 민수 2. 지영\n@준호 @하늘")).toEqual([
+      "민수",
+      "지영",
+      "준호",
+      "하늘",
+    ]);
+  });
+
+  it("한 사람일 수 있는 띄어쓰기는 나누지 않는다", () => {
+    expect(
+      parseParticipantNames("김 민수, John Smith, 지영 선배, 박 교수님"),
+    ).toEqual(["김 민수", "John Smith", "지영 선배", "박 교수님"]);
+  });
 });
 
 describe("validateCreatePollInput", () => {

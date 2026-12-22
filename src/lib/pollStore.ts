@@ -115,6 +115,11 @@ export function submitAvailability(
   return patch(pollId, { action: "submit", cells });
 }
 
+/** 이 기기가 고른 이름을 내려놓는다. */
+export function leaveSlot(pollId: string): Promise<PollView> {
+  return patch(pollId, { action: "leave" });
+}
+
 export function releaseSlot(
   pollId: string,
   participantId: string,

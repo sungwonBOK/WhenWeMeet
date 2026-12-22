@@ -10,6 +10,7 @@ import {
   claimSlotInPoll,
   confirmPollInPoll,
   findParticipantIdByTokenHash,
+  leaveSlotInPoll,
   releaseSlotInPoll,
   submitAvailabilityInPoll,
   toPublicPoll,
@@ -23,6 +24,7 @@ type PatchBody =
   | { action: "claim"; choice: SlotChoice }
   | { action: "submit"; cells: CellInput[] }
   | { action: "release"; participantId: string }
+  | { action: "leave" }
   | { action: "confirm"; startsAt: string; endsAt: string };
 
 const CHOICE_MODES = ["existing", "empty", "new"];
@@ -137,6 +139,19 @@ async function handlePatch(request: Request, context: RouteContext) {
 
     poll = await updatePoll(pollId, (current) => {
       const result = submitAvailabilityInPoll(current, submitHash, body.cells);
+      if (!result.ok) {
+        outcome.error = result.error;
+        return undefined;
+      }
+      outcome.error = undefined;
+      return result.poll;
+    });
+  } else if (body.action === "leave") {
+    const leaveHash = tokenHash;
+    if (!leaveHash) return fail("forbidden", 403);
+
+    poll = await updatePoll(pollId, (current) => {
+      const result = leaveSlotInPoll(current, leaveHash);
       if (!result.ok) {
         outcome.error = result.error;
         return undefined;
