@@ -383,6 +383,18 @@ svg.step-icon.dots {
   width: 100%;
 }
 
+/* 버튼이 하나면 한 줄을 다 쓰고, 둘이면 반씩 나눈다. */
+.button-row {
+  display: grid;
+  gap: 8px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.button-row .button {
+  padding-inline: 8px;
+}
+
 .link-button {
   background: none;
   border: 0;

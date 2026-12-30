@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { AvailabilityGrid } from "@/components/AvailabilityGrid";
+import { CreatePollPrompt } from "@/components/CreatePollPrompt";
 import { ShareLink } from "@/components/ShareLink";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StatusScreen } from "@/components/StatusScreen";
@@ -94,6 +95,8 @@ export function VotePanel({ pollId }: { pollId: string }) {
   const openSlots = namedSlots.filter((item) => item.claimStatus === "unclaimed");
   const isOther = picked === OTHER || openSlots.length === 0;
   const pickedSlot = openSlots.find((item) => item.id === picked);
+  const isHost = view.viewer.isHost;
+  const isDone = Boolean(me) && (isSaved || (Boolean(me?.submittedAt) && !isDirty));
 
   async function handleClaim() {
     const choice: SlotChoice = !isOther
@@ -369,7 +372,7 @@ export function VotePanel({ pollId }: { pollId: string }) {
                   {error}
                 </p>
               ) : null}
-              {isSaved || (me.submittedAt && !isDirty) ? (
+              {isDone ? (
                 <>
                   <p className="saved" role="status">
                     {!isSaved
@@ -381,9 +384,16 @@ export function VotePanel({ pollId }: { pollId: string }) {
                   <p className="hint">
                     이 휴대폰에서 언제든 고칠 수 있습니다.
                   </p>
-                  <Link className="button full" href={`/polls/${poll.id}/results`}>
-                    모두의 결과 보기
-                  </Link>
+                  <div className="button-row">
+                    <Link className="button" href={`/polls/${poll.id}/results`}>
+                      모두의 결과 보기
+                    </Link>
+                    {!isHost ? (
+                      <Link className="button secondary" href="/polls/new">
+                        나도 약속 만들기
+                      </Link>
+                    ) : null}
+                  </div>
                 </>
               ) : (
                 <>
@@ -407,17 +417,25 @@ export function VotePanel({ pollId }: { pollId: string }) {
             </div>
           </section>
         )}
-        <p className="login-line">
-          {view.viewer.isHost ? (
+        {isHost ? (
+          <p className="login-line">
             <Link className="link-button" href="/" onClick={confirmLeave}>
               내 약속 목록
             </Link>
-          ) : (
-            <Link className="link-button" href="/" onClick={confirmLeave}>
+          </p>
+        ) : isDone ? null : poll.status === "confirmed" && !me ? (
+          <CreatePollPrompt />
+        ) : (
+          <p className="login-line">
+            <Link
+              className="link-button"
+              href="/polls/new"
+              onClick={confirmLeave}
+            >
               나도 약속 만들기
             </Link>
-          )}
-        </p>
+          </p>
+        )}
       </div>
     </main>
   );

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CreatePollPrompt } from "@/components/CreatePollPrompt";
 import { EditableMessage } from "@/components/EditableMessage";
 import { HeatmapGrid, nameList } from "@/components/HeatmapGrid";
 import { ShareLink } from "@/components/ShareLink";
@@ -81,6 +82,14 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
   const { confirmedStartsAt, confirmedEndsAt } = poll;
   const isConfirmed =
     poll.status === "confirmed" && confirmedStartsAt && confirmedEndsAt;
+
+  // 답을 마쳤거나 일정이 정해져 더 할 일이 없는 참여자에게만 권한다.
+  const isDone =
+    !isHost &&
+    (isConfirmed ||
+      poll.participants.some(
+        (item) => item.id === participantId && item.submittedAt,
+      ));
 
   const attendees =
     confirmedStartsAt && confirmedEndsAt
@@ -449,6 +458,8 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
           </section>
         ) : null}
 
+        {isDone ? <CreatePollPrompt /> : null}
+
         {respondents.length > 0 ? (
           <section className="panel">
             <h2>한눈에 보기</h2>
@@ -504,17 +515,19 @@ export function ResultsPanel({ pollId }: { pollId: string }) {
           ) : null}
         </section>
 
-        <p className="login-line">
-          {isHost ? (
+        {isHost ? (
+          <p className="login-line">
             <Link className="link-button" href="/">
               내 약속 목록
             </Link>
-          ) : (
-            <Link className="link-button" href="/">
+          </p>
+        ) : !isDone ? (
+          <p className="login-line">
+            <Link className="link-button" href="/polls/new">
               나도 약속 만들기
             </Link>
-          )}
-        </p>
+          </p>
+        ) : null}
         {!isHost ? (
           <p className="login-line">
             이 약속을 만드셨나요?{" "}
